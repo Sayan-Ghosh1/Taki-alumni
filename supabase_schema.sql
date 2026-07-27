@@ -63,19 +63,31 @@ CREATE TABLE IF NOT EXISTS public.renewals (
 -- 5. Row Level Security (RLS) Setup
 -- If you want to enable RLS and remove the "UNRESTRICTED" warning in Supabase while allowing full app operation:
 
+CREATE TABLE IF NOT EXISTS public.admins (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password TEXT NOT NULL,
+    role TEXT DEFAULT 'admin',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.renewals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admins ENABLE ROW LEVEL SECURITY;
 
 -- Drop existing policies if any
 DROP POLICY IF EXISTS "Allow anon access users" ON public.users;
 DROP POLICY IF EXISTS "Allow anon access chat" ON public.chat_messages;
 DROP POLICY IF EXISTS "Allow anon access notices" ON public.notices;
 DROP POLICY IF EXISTS "Allow anon access renewals" ON public.renewals;
+DROP POLICY IF EXISTS "Allow anon access admins" ON public.admins;
 
 -- Grant public API access policies
 CREATE POLICY "Allow anon access users" ON public.users FOR ALL TO public USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access chat" ON public.chat_messages FOR ALL TO public USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access notices" ON public.notices FOR ALL TO public USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL TO public USING (true) WITH CHECK (true);
+CREATE POLICY "Allow anon access admins" ON public.admins FOR ALL TO public USING (true) WITH CHECK (true);

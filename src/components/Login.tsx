@@ -29,6 +29,72 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const [copiedSql, setCopiedSql] = useState(false);
   const [showGooglePopup, setShowGooglePopup] = useState(false);
 
+  // Admin Login & Registration States
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [isAdminRegister, setIsAdminRegister] = useState(false);
+  const [adminName, setAdminName] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPassword, setAdminPassword] = useState('');
+  const [adminError, setAdminError] = useState('');
+  const [adminLoading, setAdminLoading] = useState(false);
+
+  const handleAdminSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setAdminError('');
+    setAdminLoading(true);
+
+    try {
+      if (!adminEmail || !adminPassword) {
+        setAdminError('Please provide both email and password.');
+        setAdminLoading(false);
+        return;
+      }
+
+      if (isAdminRegister) {
+        if (!adminName.trim()) {
+          setAdminError('Please enter your full name as administrator.');
+          setAdminLoading(false);
+          return;
+        }
+        if (adminPassword.length < 6) {
+          setAdminError('Password must be at least 6 characters long.');
+          setAdminLoading(false);
+          return;
+        }
+
+        const response = await fetch('/api/auth/admin/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: adminEmail, password: adminPassword, name: adminName.trim() }),
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Admin registration failed');
+        }
+
+        onLoginSuccess(data.user);
+      } else {
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: adminEmail, password: adminPassword }),
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Invalid email or password');
+        }
+
+        onLoginSuccess(data.user);
+      }
+    } catch (err: any) {
+      setAdminError(err.message || 'Authentication error');
+    } finally {
+      setAdminLoading(false);
+    }
+  };
+
   const sqlSchemaScript = `-- SQL Schema for Taki Boys Alumni Association Portal
 CREATE TABLE IF NOT EXISTS public.users (
     id TEXT PRIMARY KEY,
@@ -510,33 +576,33 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
               )}
             </div>
 
-            {/* Quick Access Demo Alumni Profiles */}
-            <div className="mt-6 pt-5 border-t-2 border-dashed border-[#0D5230]/20 text-left">
-              <div className="flex items-center justify-between mb-2">
-                <span className="block text-[9px] font-bold uppercase tracking-wider text-[#0D5230]">Quick-Access Demo Accounts</span>
-                <span className="text-[8px] bg-[#0D5230]/10 text-[#0D5230] px-1.5 py-0.5 uppercase tracking-wider font-bold">1-Click Login</span>
+            {/* ADMIN LOGIN BUTTON (Matched to screenshot) */}
+            <div className="mt-6 pt-5 border-t border-[#0D5230]/20 text-center">
+              <div className="relative flex py-1 items-center justify-center mb-4">
+                <div className="flex-grow border-t border-dashed border-[#0D5230]/30"></div>
+                <span className="shrink-0 mx-2 text-[9px] font-extrabold uppercase tracking-widest text-[#0D5230]">
+                  PORTAL MANAGEMENT ACCESS
+                </span>
+                <div className="flex-grow border-t border-dashed border-[#0D5230]/30"></div>
               </div>
-              <p className="text-[10px] text-slate-500 mb-3 font-serif italic">
-                Click any profile below to instantly log in as that ex-student without typing a password:
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {[
-                  { email: 'sayantanroy58581@gmail.com', name: 'Sayantan Roy', role: 'Annual (Exp.)' },
-                  { email: 'amit.sen@taki.alumni', name: 'Amit Sen', role: 'Annual (Exp.)' },
-                  { email: 'sourav.das@taki.alumni', name: 'Sourav Das', role: 'Life Member' },
-                  { email: 'pradip.banerjee@taki.alumni', name: 'Pradip Banerjee', role: 'Patron' }
-                ].map((p, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleDemoLogin(p.email)}
-                    className="p-2 border border-[#0D5230]/20 bg-[#F4F9F6] hover:bg-[#0D5230]/5 hover:border-[#0D5230] text-left transition-all flex flex-col justify-between cursor-pointer group active:scale-[0.98]"
-                  >
-                    <span className="font-serif font-bold text-xs text-[#0D5230] truncate group-hover:underline">{p.name}</span>
-                    <span className="text-[8px] uppercase tracking-wider text-slate-500 font-sans font-bold mt-0.5">{p.role}</span>
-                  </button>
-                ))}
+
+              <div className="flex justify-center my-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminError('');
+                    setIsAdminRegister(false);
+                    setShowAdminModal(true);
+                  }}
+                  className="group relative inline-flex items-center justify-center gap-3 px-8 py-3.5 bg-gradient-to-r from-[#062E19] via-[#0A4222] to-[#062E19] text-white font-black text-xs uppercase tracking-wider rounded-full shadow-[0_0_22px_rgba(16,185,129,0.4)] ring-4 ring-emerald-500/25 border border-emerald-400/50 hover:scale-[1.04] active:scale-[0.96] transition-all cursor-pointer"
+                  id="admin-login-button"
+                >
+                  <div className="flex items-center justify-center w-6 h-6 rounded-full bg-white/20 text-white shrink-0">
+                    <Lock className="h-3.5 w-3.5 text-white" />
+                  </div>
+                  <span className="font-sans font-black text-xs tracking-widest text-white">ADMIN LOGIN</span>
+                  <ArrowRight className="h-4 w-4 text-emerald-300 group-hover:translate-x-1 transition-transform" />
+                </button>
               </div>
             </div>
           </div>
@@ -907,6 +973,165 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
                 >
                   Done
                 </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Admin Auth Modal (Login / Registration) */}
+      <AnimatePresence>
+        {showAdminModal && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 font-sans" id="admin-auth-modal-backdrop">
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="bg-white border-2 border-[#0D5230] shadow-[8px_8px_0px_0px_rgba(13,82,48,0.25)] max-w-md w-full overflow-hidden text-left rounded-lg"
+              id="admin-auth-modal"
+            >
+              {/* Modal Header */}
+              <div className="p-4 bg-[#0D5230] text-white flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-2 bg-white/10 rounded-full">
+                    <Lock className="h-4 w-4 text-emerald-300" />
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-mono tracking-widest uppercase text-emerald-200 block leading-none mb-0.5">
+                      TBAAK PORTAL MANAGEMENT
+                    </span>
+                    <h3 className="font-bold text-sm tracking-wide">
+                      {isAdminRegister ? 'New Admin Registration' : 'Admin Sign In'}
+                    </h3>
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setShowAdminModal(false)}
+                  className="p-1.5 hover:bg-white/15 rounded text-white/80 hover:text-white transition-colors cursor-pointer"
+                  id="close-admin-modal-btn"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Modal Body */}
+              <div className="p-6 space-y-4">
+                {adminError && (
+                  <div className="p-3 bg-red-50 border-l-4 border-red-600 text-red-800 text-xs flex items-start gap-2 rounded-r">
+                    <ShieldAlert className="h-4 w-4 shrink-0 text-red-600 mt-0.5" />
+                    <span>{adminError}</span>
+                  </div>
+                )}
+
+                <p className="text-xs text-slate-600 font-serif leading-relaxed">
+                  {isAdminRegister
+                    ? "Enter your administrator email and password below to register your admin account."
+                    : "Enter your administrator email and password to log in and manage the portal."}
+                </p>
+
+                <form onSubmit={handleAdminSubmit} className="space-y-4" id="admin-auth-form">
+                  {isAdminRegister && (
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
+                        Admin Full Name
+                      </label>
+                      <div className="relative">
+                        <User className="absolute left-3 top-3 h-4 w-4 text-[#0D5230]/50" />
+                        <input 
+                          type="text" 
+                          required
+                          value={adminName}
+                          onChange={(e) => setAdminName(e.target.value)}
+                          placeholder="e.g. Dr. Alok Mukhopadhyay"
+                          className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-4 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-serif rounded-sm"
+                          id="admin-name-input"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
+                      Email Address
+                    </label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-3 h-4 w-4 text-[#0D5230]/50" />
+                      <input 
+                        type="email" 
+                        required
+                        value={adminEmail}
+                        onChange={(e) => setAdminEmail(e.target.value)}
+                        placeholder="admin@taki.alumni"
+                        className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-4 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-serif rounded-sm"
+                        id="admin-email-input"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
+                      Access Password {isAdminRegister ? '(Min. 6 characters)' : ''}
+                    </label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-3 h-4 w-4 text-[#0D5230]/50" />
+                      <input 
+                        type="password" 
+                        required
+                        minLength={isAdminRegister ? 6 : 1}
+                        value={adminPassword}
+                        onChange={(e) => setAdminPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-4 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-mono rounded-sm"
+                        id="admin-password-input"
+                      />
+                    </div>
+                  </div>
+
+                  <button 
+                    type="submit"
+                    disabled={adminLoading}
+                    className="w-full bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold py-3 px-4 text-xs uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-y-px rounded shadow-sm"
+                    id="submit-admin-auth-btn"
+                  >
+                    {adminLoading ? (
+                      <span className="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    ) : (
+                      <>
+                        <span>{isAdminRegister ? "Register Admin Account" : "Sign In as Admin"}</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                {/* Switch between Admin Sign In and Admin Registration */}
+                <div className="pt-3 border-t border-slate-100 text-center text-xs">
+                  {isAdminRegister ? (
+                    <button 
+                      type="button"
+                      onClick={() => {
+                        setAdminError('');
+                        setIsAdminRegister(false);
+                      }} 
+                      className="text-[#0D5230] hover:underline font-bold uppercase tracking-wider text-[10px] cursor-pointer"
+                      id="switch-to-admin-login-btn"
+                    >
+                      Already an Admin? Sign in here
+                    </button>
+                  ) : (
+                    <button 
+                      type="button"
+                      onClick={() => {
+                        setAdminError('');
+                        setIsAdminRegister(true);
+                      }} 
+                      className="text-[#0D5230] hover:underline font-bold uppercase tracking-wider text-[10px] cursor-pointer"
+                      id="switch-to-admin-register-btn"
+                    >
+                      New Admin? Register Admin Account
+                    </button>
+                  )}
+                </div>
               </div>
             </motion.div>
           </div>

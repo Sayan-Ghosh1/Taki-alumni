@@ -35,6 +35,7 @@ import Committee from './components/Committee';
 import ContactUs from './components/ContactUs';
 import AboutUs from './components/AboutUs';
 import NoticeBoard from './components/NoticeBoard';
+import AdminPanel from './components/AdminPanel';
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -51,7 +52,11 @@ export default function App() {
     const savedUser = sessionStorage.getItem('taki_alumni_user');
     if (savedUser) {
       try {
-        setCurrentUser(JSON.parse(savedUser));
+        const u = JSON.parse(savedUser);
+        setCurrentUser(u);
+        if (u.role === 'admin') {
+          setActiveTab('admin');
+        }
       } catch (err) {
         console.error('Failed to parse user session', err);
       }
@@ -61,7 +66,11 @@ export default function App() {
   const handleLoginSuccess = (user: UserProfile) => {
     setCurrentUser(user);
     sessionStorage.setItem('taki_alumni_user', JSON.stringify(user));
-    setActiveTab('dashboard');
+    if (user.role === 'admin') {
+      setActiveTab('admin');
+    } else {
+      setActiveTab('dashboard');
+    }
   };
 
   const handleLogout = () => {
@@ -113,8 +122,8 @@ export default function App() {
     return <Login onLoginSuccess={handleLoginSuccess} />;
   }
 
-  // Navigation tabs config
-  const navTabs: Array<{ id: string; label: string; icon: any; badge?: number; alert?: boolean }> = [
+  // Navigation tabs config - Available ONLY for regular alumni users
+  const navTabs: Array<{ id: string; label: string; icon: any; badge?: number; alert?: boolean }> = currentUser.role === 'admin' ? [] : [
     { id: 'dashboard', label: 'Dashboard', icon: Home },
     { id: 'notices', label: 'Notice Board', icon: Megaphone },
     { id: 'about', label: 'About TBAAK', icon: Info },
@@ -126,6 +135,12 @@ export default function App() {
   ];
 
   const renderContent = () => {
+    // Admins are locked exclusively to the Admin Panel
+    if (currentUser.role === 'admin') {
+      return <AdminPanel currentUser={currentUser} />;
+    }
+
+    // Regular Alumni Navigation (Admin Panel access strictly forbidden for non-admins)
     switch (activeTab) {
       case 'dashboard':
         return <DashboardHome user={currentUser} onNavigate={setActiveTab} stats={stats} />;
@@ -160,7 +175,7 @@ export default function App() {
         <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center justify-between gap-4">
           
           {/* School Crest Logo Title */}
-          <div className="flex items-center gap-3 cursor-pointer" onClick={() => setActiveTab('dashboard')}>
+          <div className="flex items-center gap-3 cursor-pointer" onClick={() => currentUser.role === 'admin' ? setActiveTab('admin') : setActiveTab('dashboard')}>
             <TbaakLogo size="sm" />
             <div className="flex flex-col text-left">
               <h1 className="text-xl sm:text-2xl font-black tracking-tighter leading-none uppercase text-white">Taki Boys' Alumni</h1>
@@ -168,51 +183,58 @@ export default function App() {
             </div>
           </div>
 
-          {/* Desktop Navigation - Clean White over Forest Green */}
-          <nav className="hidden lg:flex items-center gap-6 font-sans text-[11px] font-bold uppercase tracking-widest">
-            {navTabs.map((tab) => {
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`relative pb-1 cursor-pointer transition-all ${
-                    isActive 
-                      ? 'border-b-2 border-white text-white' 
-                      : 'text-green-100/75 hover:text-white hover:underline'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  
-                  {tab.badge && (
-                    <span className="ml-1 px-1.5 py-0.5 bg-white text-[#0D5230] text-[9px] font-mono font-bold shrink-0">
-                      {tab.badge}
-                    </span>
-                  )}
-                  {tab.alert && (
-                    <span className="ml-1 inline-block h-2 w-2 rounded-full bg-red-400 animate-pulse shrink-0"></span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Navigation Bar - Rendered ONLY for Alumni Users (Admins see only Admin Panel Badge) */}
+          {currentUser.role === 'admin' ? (
+            <div className="hidden lg:flex items-center gap-2 px-3.5 py-1.5 bg-amber-400 text-[#0D5230] text-[11px] font-sans font-extrabold uppercase tracking-widest rounded-sm shadow-sm">
+              <Shield className="h-4 w-4 text-[#0D5230]" />
+              <span>ADMIN PANEL ACTIVE</span>
+            </div>
+          ) : (
+            <nav className="hidden lg:flex items-center gap-6 font-sans text-[11px] font-bold uppercase tracking-widest">
+              {navTabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`relative pb-1 cursor-pointer transition-all ${
+                      isActive 
+                        ? 'border-b-2 border-white text-white' 
+                        : 'text-green-100/75 hover:text-white hover:underline'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    
+                    {tab.badge && (
+                      <span className="ml-1 px-1.5 py-0.5 bg-white text-[#0D5230] text-[9px] font-mono font-bold shrink-0">
+                        {tab.badge}
+                      </span>
+                    )}
+                    {tab.alert && (
+                      <span className="ml-1 inline-block h-2 w-2 rounded-full bg-red-400 animate-pulse shrink-0"></span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Right Header Controls: Profile Status & Sign-out */}
           <div className="hidden sm:flex items-center gap-4 lg:border-l lg:border-green-800 lg:pl-4">
             <div className="text-right">
-              <span className="text-xs font-bold text-white block leading-tight truncate max-w-[120px]">
+              <span className="text-xs font-bold text-white block leading-tight truncate max-w-[140px]">
                 {currentUser.name}
               </span>
               <span className={`text-[10px] font-semibold font-sans uppercase tracking-wider block mt-0.5 ${
-                currentUser.membershipStatus === MembershipStatus.ACTIVE ? 'text-green-200' : 'text-red-300'
+                currentUser.role === 'admin' ? 'text-amber-300 font-bold' : currentUser.membershipStatus === MembershipStatus.ACTIVE ? 'text-green-200' : 'text-red-300'
               }`}>
-                {currentUser.membershipStatus}
+                {currentUser.role === 'admin' ? 'ADMINISTRATOR' : currentUser.membershipStatus}
               </span>
             </div>
 
             <button 
               onClick={handleLogout}
-              className="px-3 py-1 bg-white text-[#0D5230] hover:bg-green-50 hover:underline font-sans text-xs uppercase tracking-widest font-bold cursor-pointer transition-colors"
+              className="px-3.5 py-1.5 bg-white text-[#0D5230] hover:bg-green-50 hover:underline font-sans text-xs uppercase tracking-widest font-bold cursor-pointer transition-colors rounded-sm shadow-sm"
               title="Sign Out of Portal"
             >
               Sign Out
@@ -221,7 +243,7 @@ export default function App() {
 
           {/* Mobile hamburger menu button */}
           <div className="flex items-center gap-2 lg:hidden">
-            {currentUser.membershipStatus === MembershipStatus.EXPIRED && (
+            {currentUser.membershipStatus === MembershipStatus.EXPIRED && currentUser.role !== 'admin' && (
               <span className="h-2.5 w-2.5 rounded-full bg-red-400 animate-pulse" title="Membership Renewal Required"></span>
             )}
             <button
@@ -246,36 +268,43 @@ export default function App() {
             id="mobile-navigation"
           >
             <div className="px-6 py-6 space-y-3 font-sans text-[11px] font-bold uppercase tracking-widest text-white">
-              {navTabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`w-full py-2.5 text-left transition-all flex items-center justify-between cursor-pointer ${
-                      isActive 
-                        ? 'border-b border-white text-white' 
-                        : 'text-green-100/70 hover:text-white'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
+              {currentUser.role === 'admin' ? (
+                <div className="p-3 bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-serif rounded">
+                  <Shield className="h-4 w-4 inline mr-2 text-amber-300" />
+                  <span>Logged in as System Administrator ({currentUser.name})</span>
+                </div>
+              ) : (
+                navTabs.map((tab) => {
+                  const isActive = activeTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => {
+                        setActiveTab(tab.id);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`w-full py-2.5 text-left transition-all flex items-center justify-between cursor-pointer ${
+                        isActive 
+                          ? 'border-b border-white text-white' 
+                          : 'text-green-100/70 hover:text-white'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
 
-                    <div className="flex items-center gap-1.5">
-                      {tab.badge && (
-                        <span className="px-1.5 py-0.5 bg-white text-[#0D5230] text-[9px] font-mono font-bold">
-                          {tab.badge}
-                        </span>
-                      )}
-                      {tab.alert && (
-                        <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse"></span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
+                      <div className="flex items-center gap-1.5">
+                        {tab.badge && (
+                          <span className="px-1.5 py-0.5 bg-white text-[#0D5230] text-[9px] font-mono font-bold">
+                            {tab.badge}
+                          </span>
+                        )}
+                        {tab.alert && (
+                          <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse"></span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
 
               <div className="pt-4 border-t border-green-800 flex items-center justify-between">
                 <div className="text-left font-serif">

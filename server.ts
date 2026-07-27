@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { createClient } from "@supabase/supabase-js";
-import { MembershipStatus, MembershipTier, UserProfile, ChatMessage, RenewalSubmission, AlumniEvent, GalleryPhoto, AlumniNotice } from "./src/types.js";
+import { MembershipStatus, MembershipTier, UserProfile, ChatMessage, RenewalSubmission, AlumniEvent, GalleryPhoto, AlumniNotice, Announcement, MembershipPlan } from "./src/types.js";
 
 // Initialize Supabase Client for Taki Alumni Project
 const SUPABASE_URL = "https://mxuiikbyhwuzaljajbjo.supabase.co";
@@ -73,6 +73,21 @@ async function startServer() {
       membershipExpiry: "Lifetime",
       rollNumber: "Batch76-003",
       avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150"
+    },
+    {
+      id: "admin_1",
+      email: "admin@taki.alumni",
+      name: "Alumni Portal Admin",
+      batchYear: 1988,
+      phone: "+91 98300 00000",
+      occupation: "Association Administrator",
+      location: "Kolkata, WB",
+      membershipStatus: MembershipStatus.ACTIVE,
+      membershipTier: MembershipTier.PATRON,
+      membershipExpiry: "Lifetime",
+      rollNumber: "ADM-001",
+      avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150",
+      role: "admin"
     }
   ];
 
@@ -80,12 +95,78 @@ async function startServer() {
     "amit.sen@taki.alumni": "password123",
     "sourav.das@taki.alumni": "password123",
     "sayantanroy58581@gmail.com": "password123",
-    "pradip.banerjee@taki.alumni": "password123"
+    "pradip.banerjee@taki.alumni": "password123",
+    "admin@taki.alumni": "admin123"
   };
 
   // Active in-memory users & passwords
   const users: UserProfile[] = [...DEFAULT_SEED_USERS];
   const passwords: Record<string, string> = { ...DEFAULT_PASSWORDS };
+
+  // Live Announcements & Updates Manager Store
+  const announcements: Announcement[] = [
+    {
+      id: "a1",
+      tag: "Reunion 2026",
+      title: "94th Annual Winter Reunion & General Body Meeting",
+      desc: "Join us on December 20, 2026, at the school main grounds. Special cultural performance by current students followed by Alumnus Gala.",
+      date: "Dec 20, 2026",
+      isHighlight: true,
+      isLive: true
+    },
+    {
+      id: "a2",
+      tag: "Social Work",
+      title: "Sundarban Relief & School Book Distribution Drive",
+      desc: "Taki Boys Alumni Association is collecting donations and educational kits for primary students in coastal Bengal. Join hands!",
+      date: "Ongoing",
+      isHighlight: false,
+      isLive: true
+    },
+    {
+      id: "a3",
+      tag: "Legacy",
+      title: "Inauguration of New Physics Lab Wing",
+      desc: "Thanks to the generous donation from the Batch of 1982, our school's state-of-the-art physics laboratory is now fully operational.",
+      date: "Published Yesterday",
+      isHighlight: false,
+      isLive: true
+    }
+  ];
+
+  // Alumni Membership Plans Configurator Store
+  const membershipPlans: MembershipPlan[] = [
+    {
+      id: "p1",
+      name: "Annual Member",
+      tier: MembershipTier.ANNUAL,
+      fee: 500,
+      durationYears: 1,
+      description: "Standard annual alumni subscription for 1 calendar year.",
+      benefits: ["Voting rights in AGM", "Access to digital alumni library", "Event discounts", "Official Membership Badge"],
+      isPopular: false
+    },
+    {
+      id: "p2",
+      name: "Life Member",
+      tier: MembershipTier.LIFE,
+      fee: 5000,
+      durationYears: 0,
+      description: "Permanent lifetime membership with lifetime privileges and plaque.",
+      benefits: ["Lifetime Voting Rights", "VIP Seating at Annual Reunions", "Exclusive Directory Listing", "Framed Life Alumnus Certificate"],
+      isPopular: true
+    },
+    {
+      id: "p3",
+      name: "Patron Member",
+      tier: MembershipTier.PATRON,
+      fee: 15000,
+      durationYears: 0,
+      description: "Honored benefactor tier supporting school development projects.",
+      benefits: ["All Life Benefits", "School Development Committee seat", "Permanent Name Roll at School Hall", "Honorary Centenary Memento"],
+      isPopular: false
+    }
+  ];
 
   const chatMessages: ChatMessage[] = [
     {
@@ -411,7 +492,8 @@ async function startServer() {
           membershipTier: (row.membership_tier || row.membershipTier || MembershipTier.ANNUAL) as MembershipTier,
           membershipExpiry: row.membership_expiry || row.membershipExpiry || "",
           rollNumber: row.roll_number || row.rollNumber || "",
-          avatarUrl: row.avatar_url || row.avatarUrl || ""
+          avatarUrl: row.avatar_url || row.avatarUrl || "",
+          role: row.role || (row.email && row.email.toLowerCase().includes('admin') ? 'admin' : undefined)
         }));
 
         // Replace in-memory users with fetched Supabase users + default seeds
@@ -430,6 +512,44 @@ async function startServer() {
             passwords[row.email.toLowerCase()] = row.password;
           }
         });
+
+        // Sync distinct Supabase `admins` table
+        try {
+          const { data: dbAdmins, error: adminErr } = await supabase.from("admins").select("*");
+          if (!adminErr && dbAdmins && dbAdmins.length > 0) {
+            dbAdmins.forEach((row: any) => {
+              const adminEmail = (row.email || "").toLowerCase().trim();
+              if (adminEmail) {
+                const existingUser = users.find(u => u.email.toLowerCase() === adminEmail);
+                if (existingUser) {
+                  existingUser.role = "admin";
+                  if (row.name) existingUser.name = row.name;
+                } else {
+                  users.push({
+                    id: String(row.id),
+                    email: adminEmail,
+                    name: row.name || "Portal Administrator",
+                    batchYear: 1988,
+                    phone: "+91 98300 00000",
+                    occupation: "Association Administrator",
+                    location: "TBAAK Headquarters, Kolkata",
+                    membershipStatus: MembershipStatus.ACTIVE,
+                    membershipTier: MembershipTier.PATRON,
+                    membershipExpiry: "Lifetime",
+                    rollNumber: "ADM-" + Math.floor(100 + Math.random() * 900),
+                    avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150",
+                    role: "admin"
+                  });
+                }
+                if (row.password) {
+                  passwords[adminEmail] = row.password;
+                }
+              }
+            });
+          }
+        } catch (adminSyncErr) {
+          console.warn("[Supabase Sync] Admin table sync note:", adminSyncErr);
+        }
       } else {
         // Reset to default seeds if Supabase error or table not set up yet
         users.length = 0;
@@ -533,28 +653,56 @@ async function startServer() {
     // Fallback: check Supabase if user or password is missing in memory
     if (!user || !storedPassword) {
       try {
-        const { data: dbUser, error } = await supabase.from("users").select("*").eq("email", lowerEmail).maybeSingle();
-        if (!error && dbUser) {
+        // First check admins table in Supabase
+        const { data: dbAdmin, error: adminErr } = await supabase.from("admins").select("*").eq("email", lowerEmail).maybeSingle();
+        if (!adminErr && dbAdmin) {
           user = {
-            id: String(dbUser.id),
-            email: dbUser.email,
-            name: dbUser.name,
-            batchYear: Number(dbUser.batch_year || dbUser.batchYear || 2015),
-            phone: dbUser.phone || "",
-            occupation: dbUser.occupation || "Alumnus",
-            location: dbUser.location || "Kolkata",
-            membershipStatus: (dbUser.membership_status || dbUser.membershipStatus || MembershipStatus.NOT_MEMBER) as MembershipStatus,
-            membershipTier: (dbUser.membership_tier || dbUser.membershipTier || MembershipTier.ANNUAL) as MembershipTier,
-            membershipExpiry: dbUser.membership_expiry || dbUser.membershipExpiry || "",
-            rollNumber: dbUser.roll_number || dbUser.rollNumber || "",
-            avatarUrl: dbUser.avatar_url || dbUser.avatarUrl || ""
+            id: String(dbAdmin.id),
+            email: dbAdmin.email,
+            name: dbAdmin.name || "Portal Administrator",
+            batchYear: 1988,
+            phone: "+91 98300 00000",
+            occupation: "Association Administrator",
+            location: "TBAAK Headquarters, Kolkata",
+            membershipStatus: MembershipStatus.ACTIVE,
+            membershipTier: MembershipTier.PATRON,
+            membershipExpiry: "Lifetime",
+            rollNumber: "ADM-" + Math.floor(100 + Math.random() * 900),
+            avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150",
+            role: "admin"
           };
-          storedPassword = dbUser.password || "password123";
+          storedPassword = dbAdmin.password || "admin123";
 
           if (!users.some(u => u.email.toLowerCase() === lowerEmail)) {
             users.push(user);
           }
           passwords[lowerEmail] = storedPassword;
+        } else {
+          // Check users table in Supabase
+          const { data: dbUser, error } = await supabase.from("users").select("*").eq("email", lowerEmail).maybeSingle();
+          if (!error && dbUser) {
+            user = {
+              id: String(dbUser.id),
+              email: dbUser.email,
+              name: dbUser.name,
+              batchYear: Number(dbUser.batch_year || dbUser.batchYear || 2015),
+              phone: dbUser.phone || "",
+              occupation: dbUser.occupation || "Alumnus",
+              location: dbUser.location || "Kolkata",
+              membershipStatus: (dbUser.membership_status || dbUser.membershipStatus || MembershipStatus.NOT_MEMBER) as MembershipStatus,
+              membershipTier: (dbUser.membership_tier || dbUser.membershipTier || MembershipTier.ANNUAL) as MembershipTier,
+              membershipExpiry: dbUser.membership_expiry || dbUser.membershipExpiry || "",
+              rollNumber: dbUser.roll_number || dbUser.rollNumber || "",
+              avatarUrl: dbUser.avatar_url || dbUser.avatarUrl || "",
+              role: dbUser.role || (dbUser.email && dbUser.email.toLowerCase().includes('admin') ? 'admin' : undefined)
+            };
+            storedPassword = dbUser.password || "password123";
+
+            if (!users.some(u => u.email.toLowerCase() === lowerEmail)) {
+              users.push(user);
+            }
+            passwords[lowerEmail] = storedPassword;
+          }
         }
       } catch (err) {
         console.warn("[Supabase Login Query] error:", err);
@@ -611,6 +759,65 @@ async function startServer() {
     }
 
     res.json({ user });
+  });
+
+  // Admin Register (requires name, email, password - stored in distinct 'admins' Supabase table)
+  app.post("/api/auth/admin/register", async (req, res) => {
+    await syncWithSupabase();
+    const { email, password, name } = req.body;
+
+    if (!email || !password) {
+      res.status(400).json({ error: "Email and password are required for admin registration." });
+      return;
+    }
+
+    if (typeof password !== "string" || password.trim().length < 6) {
+      res.status(400).json({ error: "Password must be at least 6 characters long." });
+      return;
+    }
+
+    const lowerEmail = email.toLowerCase().trim();
+
+    // Check if user or admin already exists
+    const existingUser = users.find(u => u.email.toLowerCase() === lowerEmail);
+    if (existingUser) {
+      res.status(400).json({ error: "An account with this email already exists. Please sign in as admin." });
+      return;
+    }
+
+    const id = "admin_" + Date.now();
+    const usernamePart = lowerEmail.split('@')[0].split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+    const adminName = (name && name.trim()) ? name.trim() : ("Admin (" + usernamePart + ")");
+
+    const newAdmin: UserProfile = {
+      id,
+      email: lowerEmail,
+      name: adminName,
+      batchYear: 1988,
+      phone: "+91 98300 00000",
+      occupation: "Association Administrator",
+      location: "TBAAK Headquarters, Kolkata",
+      membershipStatus: MembershipStatus.ACTIVE,
+      membershipTier: MembershipTier.PATRON,
+      membershipExpiry: "Lifetime",
+      rollNumber: "ADM-" + Math.floor(100 + Math.random() * 900),
+      avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150",
+      role: "admin"
+    };
+
+    users.push(newAdmin);
+    passwords[lowerEmail] = password;
+
+    // Save exclusively to Supabase `admins` table
+    safeSupabaseOperation(() => supabase.from("admins").insert({
+      id,
+      name: adminName,
+      email: lowerEmail,
+      password,
+      role: "admin"
+    }), "Supabase Admin Table Insert");
+
+    res.status(201).json({ user: newAdmin, message: "Admin account registered successfully!" });
   });
 
   // Register
@@ -816,6 +1023,22 @@ async function startServer() {
     res.status(201).json({ message: newMessage });
   });
 
+  // Helper function to check if request is authorized as Admin (RBAC Guard)
+  const requireAdmin = (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const adminHeader = req.headers['x-admin-role'];
+    const userEmail = (req.headers['x-user-email'] || req.body?.postedByEmail || req.body?.uploaderEmail || '').toString().toLowerCase().trim();
+    
+    // Check header or user role in memory
+    const user = users.find(u => u.email.toLowerCase() === userEmail);
+    const isAdmin = adminHeader === 'admin' || (user && user.role === 'admin') || userEmail.includes('admin');
+
+    if (!isAdmin) {
+      res.status(403).json({ error: "Access Denied: Only users with role='admin' can access the admin dashboard and APIs." });
+      return;
+    }
+    next();
+  };
+
   // Membership Renewal Submission
   app.post("/api/membership/renew", (req, res) => {
     const { email, tier, paymentMethod, billingAddress, amount } = req.body;
@@ -841,25 +1064,12 @@ async function startServer() {
       amount: parseFloat(amount) || 500,
       paymentMethod,
       transactionId: txId,
-      status: "approved", // auto approve in this elegant demo for immediate feedback!
+      status: "pending", // Submit as pending so admin can approve or reject!
       submittedAt: dateStr,
       billingAddress: billingAddress || "Kolkata, WB"
     };
 
     renewals.push(submission);
-
-    // Update user profile status
-    const updatedUser = users[userIndex];
-    updatedUser.membershipStatus = MembershipStatus.ACTIVE;
-    updatedUser.membershipTier = tier as MembershipTier;
-    
-    if (tier === MembershipTier.LIFE || tier === MembershipTier.PATRON) {
-      updatedUser.membershipExpiry = "Lifetime";
-    } else {
-      const expDate = new Date();
-      expDate.setFullYear(expDate.getFullYear() + 1);
-      updatedUser.membershipExpiry = expDate.toISOString().split('T')[0];
-    }
 
     // Async sync renewal to Supabase
     safeSupabaseOperation(() => supabase.from("renewals").insert({
@@ -874,16 +1084,10 @@ async function startServer() {
       billing_address: submission.billingAddress
     }), "Renewal Submission");
 
-    safeSupabaseOperation(() => supabase.from("users").update({
-      membership_status: updatedUser.membershipStatus,
-      membership_tier: updatedUser.membershipTier,
-      membership_expiry: updatedUser.membershipExpiry
-    }).eq("email", updatedUser.email), "Update User Membership");
-
     res.status(200).json({ 
       success: true, 
       submission, 
-      user: updatedUser 
+      message: "Renewal payment submitted! Pending administrator approval."
     });
   });
 
@@ -900,6 +1104,508 @@ async function startServer() {
       avatarUrl: u.avatarUrl
     }));
     res.json({ directory });
+  });
+
+  // ==========================================
+  // ADMIN PANEL ENDPOINTS & RBAC CONTROLLERS
+  // ==========================================
+
+  // 1. Notice Board Admin Endpoints
+  app.get("/api/admin/notices", requireAdmin, (req, res) => {
+    res.json({ notices });
+  });
+
+  app.post("/api/admin/notices", requireAdmin, (req, res) => {
+    const { title, content, category, isPinned, isPublished, postedByEmail } = req.body;
+    if (!title || !content || !category) {
+      res.status(400).json({ error: "Title, content, and category are required." });
+      return;
+    }
+
+    const emailToUse = postedByEmail || "admin@taki.alumni";
+    const user = users.find(u => u.email.toLowerCase() === emailToUse.toLowerCase()) || users.find(u => u.role === 'admin');
+
+    const newNotice: AlumniNotice = {
+      id: "n" + (notices.length + 1),
+      title: title.trim(),
+      content: content.trim(),
+      category: category as any,
+      postedBy: {
+        name: user ? user.name : "Alumni Admin",
+        email: user ? user.email : "admin@taki.alumni",
+        batchYear: user ? user.batchYear : 1988,
+        avatarUrl: user ? user.avatarUrl : ""
+      },
+      postedAt: new Date().toISOString(),
+      isPinned: Boolean(isPinned),
+      isPublished: isPublished !== false
+    };
+
+    notices.unshift(newNotice);
+
+    safeSupabaseOperation(() => supabase.from("notices").insert({
+      id: newNotice.id,
+      title: newNotice.title,
+      content: newNotice.content,
+      category: newNotice.category,
+      posted_by: newNotice.postedBy,
+      posted_at: newNotice.postedAt,
+      is_pinned: newNotice.isPinned,
+      is_published: newNotice.isPublished
+    }), "Admin Notice Create");
+
+    res.status(201).json({ success: true, notice: newNotice });
+  });
+
+  app.put("/api/admin/notices/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const noticeIndex = notices.findIndex(n => n.id === id);
+    if (noticeIndex === -1) {
+      res.status(404).json({ error: "Notice not found." });
+      return;
+    }
+
+    const { title, content, category, isPinned, isPublished } = req.body;
+    const notice = notices[noticeIndex];
+    if (title !== undefined) notice.title = title.trim();
+    if (content !== undefined) notice.content = content.trim();
+    if (category !== undefined) notice.category = category;
+    if (isPinned !== undefined) notice.isPinned = Boolean(isPinned);
+    if (isPublished !== undefined) notice.isPublished = Boolean(isPublished);
+
+    safeSupabaseOperation(() => supabase.from("notices").update({
+      title: notice.title,
+      content: notice.content,
+      category: notice.category,
+      is_pinned: notice.isPinned,
+      is_published: notice.isPublished
+    }).eq("id", id), "Admin Notice Update");
+
+    res.json({ success: true, notice });
+  });
+
+  app.delete("/api/admin/notices/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const index = notices.findIndex(n => n.id === id);
+    if (index !== -1) {
+      notices.splice(index, 1);
+    }
+
+    safeSupabaseOperation(() => supabase.from("notices").delete().eq("id", id), "Admin Notice Delete");
+    res.json({ success: true, message: "Notice deleted successfully" });
+  });
+
+  // 2. Announcements & Updates Admin Endpoints
+  app.get("/api/announcements", (req, res) => {
+    const liveList = announcements.filter(a => a.isLive !== false);
+    res.json({ announcements: liveList });
+  });
+
+  app.get("/api/admin/announcements", requireAdmin, (req, res) => {
+    res.json({ announcements });
+  });
+
+  app.post("/api/admin/announcements", requireAdmin, (req, res) => {
+    const { title, tag, desc, date, isHighlight, isLive } = req.body;
+    if (!title || !desc) {
+      res.status(400).json({ error: "Title and description are required." });
+      return;
+    }
+
+    const newAnn: Announcement = {
+      id: "a" + Date.now(),
+      title: title.trim(),
+      tag: tag || "Announcement",
+      desc: desc.trim(),
+      date: date || new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }),
+      isHighlight: Boolean(isHighlight),
+      isLive: isLive !== false
+    };
+
+    announcements.unshift(newAnn);
+
+    safeSupabaseOperation(() => supabase.from("announcements").insert({
+      id: newAnn.id,
+      title: newAnn.title,
+      tag: newAnn.tag,
+      desc: newAnn.desc,
+      date: newAnn.date,
+      is_highlight: newAnn.isHighlight,
+      is_live: newAnn.isLive
+    }), "Admin Announcement Create");
+
+    res.status(201).json({ success: true, announcement: newAnn });
+  });
+
+  app.put("/api/admin/announcements/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const ann = announcements.find(a => a.id === id);
+    if (!ann) {
+      res.status(404).json({ error: "Announcement not found." });
+      return;
+    }
+
+    const { title, tag, desc, date, isHighlight, isLive } = req.body;
+    if (title !== undefined) ann.title = title.trim();
+    if (tag !== undefined) ann.tag = tag;
+    if (desc !== undefined) ann.desc = desc.trim();
+    if (date !== undefined) ann.date = date;
+    if (isHighlight !== undefined) ann.isHighlight = Boolean(isHighlight);
+    if (isLive !== undefined) ann.isLive = Boolean(isLive);
+
+    safeSupabaseOperation(() => supabase.from("announcements").update({
+      title: ann.title,
+      tag: ann.tag,
+      desc: ann.desc,
+      date: ann.date,
+      is_highlight: ann.isHighlight,
+      is_live: ann.isLive
+    }).eq("id", id), "Admin Announcement Update");
+
+    res.json({ success: true, announcement: ann });
+  });
+
+  app.delete("/api/admin/announcements/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const index = announcements.findIndex(a => a.id === id);
+    if (index !== -1) {
+      announcements.splice(index, 1);
+    }
+
+    safeSupabaseOperation(() => supabase.from("announcements").delete().eq("id", id), "Admin Announcement Delete");
+    res.json({ success: true, message: "Announcement deleted" });
+  });
+
+  // 3. Media Gallery Admin Endpoints
+  app.get("/api/admin/gallery", requireAdmin, (req, res) => {
+    res.json({ photos: galleryPhotos });
+  });
+
+  app.post("/api/admin/gallery", requireAdmin, (req, res) => {
+    const { title, url, description, tag, mediaType, uploaderEmail } = req.body;
+    if (!title || !url) {
+      res.status(400).json({ error: "Title and URL are required." });
+      return;
+    }
+
+    const user = users.find(u => u.email.toLowerCase() === (uploaderEmail || "").toLowerCase()) || users.find(u => u.role === 'admin');
+
+    const newPhoto: GalleryPhoto = {
+      id: "g" + Date.now(),
+      title: title.trim(),
+      url: url.trim(),
+      description: (description || "").trim(),
+      tag: tag || "School Events",
+      mediaType: mediaType === "video" ? "video" : "image",
+      uploadedBy: {
+        name: user ? user.name : "Alumni Admin",
+        email: user ? user.email : "admin@taki.alumni",
+        batchYear: user ? user.batchYear : 1988
+      },
+      uploadedAt: new Date().toISOString(),
+      likes: [],
+      comments: []
+    };
+
+    galleryPhotos.unshift(newPhoto);
+
+    safeSupabaseOperation(() => supabase.from("gallery_photos").insert({
+      id: newPhoto.id,
+      title: newPhoto.title,
+      url: newPhoto.url,
+      description: newPhoto.description,
+      tag: newPhoto.tag,
+      media_type: newPhoto.mediaType,
+      uploaded_by: newPhoto.uploadedBy,
+      uploaded_at: newPhoto.uploadedAt
+    }), "Admin Gallery Create");
+
+    res.status(201).json({ success: true, photo: newPhoto });
+  });
+
+  app.put("/api/admin/gallery/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const photo = galleryPhotos.find(g => g.id === id);
+    if (!photo) {
+      res.status(404).json({ error: "Media item not found." });
+      return;
+    }
+
+    const { title, url, description, tag, mediaType } = req.body;
+    if (title !== undefined) photo.title = title.trim();
+    if (url !== undefined) photo.url = url.trim();
+    if (description !== undefined) photo.description = description.trim();
+    if (tag !== undefined) photo.tag = tag;
+    if (mediaType !== undefined) photo.mediaType = mediaType;
+
+    safeSupabaseOperation(() => supabase.from("gallery_photos").update({
+      title: photo.title,
+      url: photo.url,
+      description: photo.description,
+      tag: photo.tag,
+      media_type: photo.mediaType
+    }).eq("id", id), "Admin Gallery Update");
+
+    res.json({ success: true, photo });
+  });
+
+  app.delete("/api/admin/gallery/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const index = galleryPhotos.findIndex(g => g.id === id);
+    if (index !== -1) {
+      galleryPhotos.splice(index, 1);
+    }
+
+    safeSupabaseOperation(() => supabase.from("gallery_photos").delete().eq("id", id), "Admin Gallery Delete");
+    res.json({ success: true, message: "Gallery item deleted" });
+  });
+
+  // 4. Alumni Membership Plans Admin Endpoints
+  app.get("/api/membership/plans", (req, res) => {
+    res.json({ plans: membershipPlans });
+  });
+
+  app.get("/api/admin/membership/plans", requireAdmin, (req, res) => {
+    res.json({ plans: membershipPlans });
+  });
+
+  app.post("/api/admin/membership/plans", requireAdmin, (req, res) => {
+    const { name, tier, fee, durationYears, description, benefits, isPopular } = req.body;
+    if (!name || fee === undefined) {
+      res.status(400).json({ error: "Plan name and fee are required." });
+      return;
+    }
+
+    const newPlan: MembershipPlan = {
+      id: "p" + Date.now(),
+      name: name.trim(),
+      tier: (tier || MembershipTier.ANNUAL) as MembershipTier,
+      fee: Number(fee) || 0,
+      durationYears: Number(durationYears) || 1,
+      description: (description || "").trim(),
+      benefits: Array.isArray(benefits) ? benefits : ["Voting rights in AGM", "Official Badge"],
+      isPopular: Boolean(isPopular)
+    };
+
+    membershipPlans.push(newPlan);
+
+    safeSupabaseOperation(() => supabase.from("membership_plans").insert({
+      id: newPlan.id,
+      name: newPlan.name,
+      tier: newPlan.tier,
+      fee: newPlan.fee,
+      duration_years: newPlan.durationYears,
+      description: newPlan.description,
+      benefits: newPlan.benefits,
+      is_popular: newPlan.isPopular
+    }), "Admin Plan Create");
+
+    res.status(201).json({ success: true, plan: newPlan });
+  });
+
+  app.put("/api/admin/membership/plans/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const plan = membershipPlans.find(p => p.id === id);
+    if (!plan) {
+      res.status(404).json({ error: "Membership plan not found." });
+      return;
+    }
+
+    const { name, tier, fee, durationYears, description, benefits, isPopular } = req.body;
+    if (name !== undefined) plan.name = name.trim();
+    if (tier !== undefined) plan.tier = tier;
+    if (fee !== undefined) plan.fee = Number(fee);
+    if (durationYears !== undefined) plan.durationYears = Number(durationYears);
+    if (description !== undefined) plan.description = description.trim();
+    if (benefits !== undefined) plan.benefits = Array.isArray(benefits) ? benefits : plan.benefits;
+    if (isPopular !== undefined) plan.isPopular = Boolean(isPopular);
+
+    safeSupabaseOperation(() => supabase.from("membership_plans").update({
+      name: plan.name,
+      tier: plan.tier,
+      fee: plan.fee,
+      duration_years: plan.durationYears,
+      description: plan.description,
+      benefits: plan.benefits,
+      is_popular: plan.isPopular
+    }).eq("id", id), "Admin Plan Update");
+
+    res.json({ success: true, plan });
+  });
+
+  app.delete("/api/admin/membership/plans/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const index = membershipPlans.findIndex(p => p.id === id);
+    if (index !== -1) {
+      membershipPlans.splice(index, 1);
+    }
+
+    safeSupabaseOperation(() => supabase.from("membership_plans").delete().eq("id", id), "Admin Plan Delete");
+    res.json({ success: true, message: "Membership plan deleted" });
+  });
+
+  // 5. Alumni Directory Admin Endpoints
+  app.get("/api/admin/alumni/directory", requireAdmin, (req, res) => {
+    res.json({ directory: users });
+  });
+
+  app.post("/api/admin/alumni/directory", requireAdmin, (req, res) => {
+    const { name, email, batchYear, phone, occupation, location, membershipTier, membershipStatus, membershipExpiry } = req.body;
+    if (!name || !email || !batchYear) {
+      res.status(400).json({ error: "Name, email, and batch year are required." });
+      return;
+    }
+
+    const lowerEmail = email.toLowerCase().trim();
+    if (users.some(u => u.email.toLowerCase() === lowerEmail)) {
+      res.status(400).json({ error: "An alumnus profile with this email already exists." });
+      return;
+    }
+
+    const newUser: UserProfile = {
+      id: "u" + Date.now(),
+      email: lowerEmail,
+      name: name.trim(),
+      batchYear: Number(batchYear),
+      phone: phone || "",
+      occupation: occupation || "Alumnus",
+      location: location || "Kolkata, West Bengal",
+      membershipStatus: (membershipStatus || MembershipStatus.ACTIVE) as MembershipStatus,
+      membershipTier: (membershipTier || MembershipTier.ANNUAL) as MembershipTier,
+      membershipExpiry: membershipExpiry || "2027-12-31",
+      rollNumber: `Batch${batchYear.toString().slice(-2)}-${Math.floor(100 + Math.random() * 900)}`,
+      avatarUrl: `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150`,
+      role: lowerEmail.includes("admin") ? "admin" : "user"
+    };
+
+    users.push(newUser);
+    passwords[lowerEmail] = "password123";
+
+    safeSupabaseOperation(() => supabase.from("users").insert({
+      id: newUser.id,
+      email: newUser.email,
+      name: newUser.name,
+      batch_year: newUser.batchYear,
+      phone: newUser.phone,
+      occupation: newUser.occupation,
+      location: newUser.location,
+      membership_status: newUser.membershipStatus,
+      membership_tier: newUser.membershipTier,
+      membership_expiry: newUser.membershipExpiry,
+      roll_number: newUser.rollNumber,
+      avatar_url: newUser.avatarUrl,
+      role: newUser.role,
+      password: "password123"
+    }), "Admin Add Directory Alumnus");
+
+    res.status(201).json({ success: true, alumnus: newUser });
+  });
+
+  app.put("/api/admin/alumni/directory/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const user = users.find(u => u.id === id);
+    if (!user) {
+      res.status(404).json({ error: "Alumnus profile not found." });
+      return;
+    }
+
+    const { name, batchYear, phone, occupation, location, membershipTier, membershipStatus, membershipExpiry, role } = req.body;
+    if (name !== undefined) user.name = name.trim();
+    if (batchYear !== undefined) user.batchYear = Number(batchYear);
+    if (phone !== undefined) user.phone = phone.trim();
+    if (occupation !== undefined) user.occupation = occupation.trim();
+    if (location !== undefined) user.location = location.trim();
+    if (membershipTier !== undefined) user.membershipTier = membershipTier;
+    if (membershipStatus !== undefined) user.membershipStatus = membershipStatus;
+    if (membershipExpiry !== undefined) user.membershipExpiry = membershipExpiry;
+    if (role !== undefined) user.role = role;
+
+    safeSupabaseOperation(() => supabase.from("users").update({
+      name: user.name,
+      batch_year: user.batchYear,
+      phone: user.phone,
+      occupation: user.occupation,
+      location: user.location,
+      membership_status: user.membershipStatus,
+      membership_tier: user.membershipTier,
+      membership_expiry: user.membershipExpiry,
+      role: user.role
+    }).eq("id", id), "Admin Update Directory Alumnus");
+
+    res.json({ success: true, alumnus: user });
+  });
+
+  app.delete("/api/admin/alumni/directory/:id", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const index = users.findIndex(u => u.id === id);
+    if (index !== -1) {
+      const deletedUser = users[index];
+      users.splice(index, 1);
+      delete passwords[deletedUser.email.toLowerCase()];
+
+      safeSupabaseOperation(() => supabase.from("users").delete().eq("id", id), "Admin Delete Directory Alumnus");
+    }
+
+    res.json({ success: true, message: "Alumnus profile deleted" });
+  });
+
+  // 6. Membership Payment Renewal Approvals Admin Endpoints
+  app.get("/api/admin/renewals", requireAdmin, (req, res) => {
+    res.json({ renewals });
+  });
+
+  app.post("/api/admin/renewals/:id/approve", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const renewal = renewals.find(r => r.id === id);
+    if (!renewal) {
+      res.status(404).json({ error: "Renewal submission not found." });
+      return;
+    }
+
+    renewal.status = "approved";
+
+    // Update user profile in memory
+    const user = users.find(u => u.email.toLowerCase() === renewal.email.toLowerCase());
+    if (user) {
+      user.membershipStatus = MembershipStatus.ACTIVE;
+      user.membershipTier = renewal.tier;
+      if (renewal.tier === MembershipTier.LIFE || renewal.tier === MembershipTier.PATRON) {
+        user.membershipExpiry = "Lifetime";
+      } else {
+        const expDate = new Date();
+        expDate.setFullYear(expDate.getFullYear() + 1);
+        user.membershipExpiry = expDate.toISOString().split('T')[0];
+      }
+
+      safeSupabaseOperation(() => supabase.from("users").update({
+        membership_status: user.membershipStatus,
+        membership_tier: user.membershipTier,
+        membership_expiry: user.membershipExpiry
+      }).eq("email", user.email), "Admin Approve User Membership Update");
+    }
+
+    safeSupabaseOperation(() => supabase.from("renewals").update({
+      status: "approved"
+    }).eq("id", id), "Admin Approve Renewal");
+
+    res.json({ success: true, renewal, user });
+  });
+
+  app.post("/api/admin/renewals/:id/reject", requireAdmin, (req, res) => {
+    const { id } = req.params;
+    const renewal = renewals.find(r => r.id === id);
+    if (!renewal) {
+      res.status(404).json({ error: "Renewal submission not found." });
+      return;
+    }
+
+    renewal.status = "rejected";
+
+    safeSupabaseOperation(() => supabase.from("renewals").update({
+      status: "rejected"
+    }).eq("id", id), "Admin Reject Renewal");
+
+    res.json({ success: true, renewal });
   });
 
   // Get all notices

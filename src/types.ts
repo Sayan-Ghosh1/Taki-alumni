@@ -25,6 +25,7 @@ export interface UserProfile {
   membershipExpiry?: string;
   rollNumber?: string;
   avatarUrl?: string;
+  role?: 'admin' | 'user';
 }
 
 export interface ChatMessage {
@@ -76,6 +77,7 @@ export interface GalleryPhoto {
   title: string;
   description?: string;
   tag: 'Cultural Events' | 'Sports & Athletics' | 'School Heritage' | 'Alumni Gathering';
+  mediaType?: 'image' | 'video';
   uploadedBy: {
     name: string;
     email: string;
@@ -91,7 +93,9 @@ export interface GalleryPhoto {
     text: string;
     timestamp: string;
   }[];
-}export interface AlumniNotice {
+}
+
+export interface AlumniNotice {
   id: string;
   title: string;
   content: string;
@@ -104,4 +108,26 @@ export interface GalleryPhoto {
   };
   postedAt: string;
   isPinned?: boolean;
+  isPublished?: boolean;
+}
+
+export interface Announcement {
+  id: string;
+  tag: string;
+  title: string;
+  desc: string;
+  date: string;
+  isHighlight?: boolean;
+  isLive?: boolean;
+}
+
+export interface MembershipPlan {
+  id: string;
+  name: string;
+  tier: MembershipTier;
+  fee: number;
+  durationYears: number; // 0 for Lifetime
+  description: string;
+  benefits: string[];
+  isPopular?: boolean;
 }
