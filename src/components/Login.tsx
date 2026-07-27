@@ -286,7 +286,7 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
           <div>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-none uppercase text-[#0D5230]">
               Taki Boys<br />
-              <span className="italic font-normal font-serif lowercase text-[#1A1A1A]">Alumni Association Kolkata</span>
+              <span className="italic font-normal font-serif text-[#1A1A1A]">Alumni Association Kolkata</span>
             </h1>
 
             <div 
