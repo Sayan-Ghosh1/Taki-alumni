@@ -612,6 +612,29 @@ async function startServer() {
         announcements.length = 0;
         announcements.push(...fetchedAnnouncements);
       }
+
+      // 5. Fetch Gallery Photos
+      const { data: dbGallery, error: galleryErr } = await supabase.from("gallery_photos").select("*").order("uploaded_at", { ascending: false });
+      if (!galleryErr && dbGallery && dbGallery.length > 0) {
+        const fetchedPhotos: GalleryPhoto[] = dbGallery.map((row: any) => ({
+          id: String(row.id),
+          title: row.title || "Untitled",
+          url: row.url || "",
+          description: row.description || "",
+          tag: row.tag || "School Heritage",
+          mediaType: row.media_type || row.mediaType || "image",
+          uploadedBy: typeof row.uploaded_by === "object" && row.uploaded_by ? row.uploaded_by : {
+            name: row.uploaded_by_name || "Alumni Member",
+            email: row.uploaded_by_email || "",
+            batchYear: Number(row.uploaded_by_batch || 2010)
+          },
+          uploadedAt: row.uploaded_at || row.uploadedAt || new Date().toISOString(),
+          likes: Array.isArray(row.likes) ? row.likes : [],
+          comments: Array.isArray(row.comments) ? row.comments : []
+        }));
+        galleryPhotos.length = 0;
+        galleryPhotos.push(...fetchedPhotos);
+      }
     } catch (err) {
       console.warn("[Supabase Sync] Background sync note:", err);
     }
@@ -1325,7 +1348,7 @@ async function startServer() {
 
     galleryPhotos.unshift(newPhoto);
 
-    safeSupabaseOperation(() => supabase.from("gallery_photos").insert({
+    safeSupabaseOperation(() => supabase.from("gallery_photos").upsert({
       id: newPhoto.id,
       title: newPhoto.title,
       url: newPhoto.url,
@@ -1333,7 +1356,9 @@ async function startServer() {
       tag: newPhoto.tag,
       media_type: newPhoto.mediaType,
       uploaded_by: newPhoto.uploadedBy,
-      uploaded_at: newPhoto.uploadedAt
+      uploaded_at: newPhoto.uploadedAt,
+      likes: newPhoto.likes,
+      comments: newPhoto.comments
     }), "Admin Gallery Create");
 
     res.status(201).json({ success: true, photo: newPhoto });
@@ -1354,13 +1379,18 @@ async function startServer() {
     if (tag !== undefined) photo.tag = tag;
     if (mediaType !== undefined) photo.mediaType = mediaType;
 
-    safeSupabaseOperation(() => supabase.from("gallery_photos").update({
+    safeSupabaseOperation(() => supabase.from("gallery_photos").upsert({
+      id: photo.id,
       title: photo.title,
       url: photo.url,
       description: photo.description,
       tag: photo.tag,
-      media_type: photo.mediaType
-    }).eq("id", id), "Admin Gallery Update");
+      media_type: photo.mediaType,
+      uploaded_by: photo.uploadedBy,
+      uploaded_at: photo.uploadedAt,
+      likes: photo.likes,
+      comments: photo.comments
+    }), "Admin Gallery Update");
 
     res.json({ success: true, photo });
   });
@@ -1749,6 +1779,20 @@ async function startServer() {
     };
 
     galleryPhotos.unshift(newPhoto); // Add to the beginning of the list
+
+    safeSupabaseOperation(() => supabase.from("gallery_photos").upsert({
+      id: newPhoto.id,
+      title: newPhoto.title,
+      url: newPhoto.url,
+      description: newPhoto.description,
+      tag: newPhoto.tag,
+      media_type: newPhoto.mediaType || 'image',
+      uploaded_by: newPhoto.uploadedBy,
+      uploaded_at: newPhoto.uploadedAt,
+      likes: newPhoto.likes,
+      comments: newPhoto.comments
+    }), "User Gallery Create");
+
     res.status(201).json({ success: true, photo: newPhoto });
   });
 
@@ -1776,6 +1820,10 @@ async function startServer() {
     } else {
       photo.likes.splice(index, 1);
     }
+
+    safeSupabaseOperation(() => supabase.from("gallery_photos").update({
+      likes: photo.likes
+    }).eq("id", photo.id), "Gallery Like Toggle");
 
     res.json({ success: true, photo });
   });
@@ -1812,6 +1860,11 @@ async function startServer() {
     };
 
     photo.comments.push(newComment);
+
+    safeSupabaseOperation(() => supabase.from("gallery_photos").update({
+      comments: photo.comments
+    }).eq("id", photo.id), "Gallery Comment Add");
+
     res.status(201).json({ success: true, comment: newComment, photo });
   });
 

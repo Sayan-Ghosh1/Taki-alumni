@@ -162,22 +162,39 @@ CREATE TABLE IF NOT EXISTS public.announcements (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.gallery_photos (
+    id TEXT PRIMARY KEY,
+    title TEXT,
+    url TEXT,
+    description TEXT,
+    tag TEXT,
+    media_type TEXT DEFAULT 'image',
+    uploaded_by JSONB,
+    uploaded_at TEXT,
+    likes JSONB DEFAULT '[]'::jsonb,
+    comments JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.gallery_photos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.renewals ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow anon access users" ON public.users;
 DROP POLICY IF EXISTS "Allow anon access chat" ON public.chat_messages;
 DROP POLICY IF EXISTS "Allow anon access notices" ON public.notices;
 DROP POLICY IF EXISTS "Allow anon access announcements" ON public.announcements;
+DROP POLICY IF EXISTS "Allow anon access gallery" ON public.gallery_photos;
 DROP POLICY IF EXISTS "Allow anon access renewals" ON public.renewals;
 
 CREATE POLICY "Allow anon access users" ON public.users FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access chat" ON public.chat_messages FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access notices" ON public.notices FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access announcements" ON public.announcements FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow anon access gallery" ON public.gallery_photos FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (true) WITH CHECK (true);`;
   const [showAppStoreModal, setShowAppStoreModal] = useState(false);
   const [googleEmailInput, setGoogleEmailInput] = useState('sayantanroy58581@gmail.com');

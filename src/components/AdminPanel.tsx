@@ -41,6 +41,7 @@ import {
   RenewalSubmission, 
   AlumniDirectoryEntry 
 } from '../types';
+import { parseMediaUrl } from '../utils/media';
 
 interface AdminPanelProps {
   currentUser: UserProfile;
@@ -322,12 +323,13 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   const handleSaveMedia = async (e: FormEvent) => {
     e.preventDefault();
     try {
+      const parsed = parseMediaUrl(mediaUrl.trim(), mediaMediaType);
       const payload = {
-        title: mediaTitle,
-        url: mediaUrl,
-        mediaType: mediaMediaType,
+        title: mediaTitle.trim(),
+        url: parsed.displayUrl,
+        mediaType: parsed.mediaType,
         tag: mediaTag,
-        description: mediaDescription,
+        description: mediaDescription.trim(),
         uploaderEmail: currentUser.email
       };
 
@@ -347,7 +349,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
       }
 
       if (res.ok) {
-        showSuccess('Media post saved to gallery!');
+        showSuccess('Media post saved to database and gallery!');
         setMediaModalOpen(false);
         resetMediaForm();
         fetchAllAdminData();

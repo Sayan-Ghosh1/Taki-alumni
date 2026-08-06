@@ -14,9 +14,12 @@ import {
   Info,
   ChevronRight,
   Send,
-  Check
+  Check,
+  Film,
+  Play
 } from 'lucide-react';
 import { UserProfile, GalleryPhoto } from '../types';
+import { parseMediaUrl } from '../utils/media';
 
 interface MediaGalleryProps {
   currentUser: UserProfile;
@@ -32,6 +35,7 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [newUrl, setNewUrl] = useState('');
+  const [newMediaType, setNewMediaType] = useState<'image' | 'video'>('image');
   const [newDescription, setNewDescription] = useState('');
   const [newTag, setNewTag] = useState<'Cultural Events' | 'Sports & Athletics' | 'School Heritage' | 'Alumni Gathering'>('Cultural Events');
   const [formSuccess, setFormSuccess] = useState(false);
@@ -151,20 +155,22 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
   const handleAddPhotoSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newUrl.trim()) {
-      alert("Please provide at least a Title and Image URL.");
+      alert("Please provide at least a Title and Image/Video URL.");
       return;
     }
 
     setSubmitting(true);
     try {
+      const parsed = parseMediaUrl(newUrl.trim(), newMediaType);
       const response = await fetch('/api/gallery', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           title: newTitle.trim(),
-          url: newUrl.trim(),
+          url: parsed.displayUrl,
           description: newDescription.trim(),
           tag: newTag,
+          mediaType: parsed.mediaType,
           uploaderEmail: currentUser.email
         })
       });
@@ -181,10 +187,10 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
           setShowAddForm(false);
         }, 2000);
       } else {
-        alert("Could not contribute photo. Please check credentials.");
+        alert("Could not contribute media. Please check credentials.");
       }
     } catch (err) {
-      console.error('Error contributing photo:', err);
+      console.error('Error contributing media:', err);
       alert("Connection failure.");
     } finally {
       setSubmitting(false);
@@ -197,6 +203,9 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
   });
 
   const categories = ['All', 'Cultural Events', 'Sports & Athletics', 'School Heritage', 'Alumni Gathering'];
+
+  // Lightbox Media URL parser
+  const parsedModal = selectedPhoto ? parseMediaUrl(selectedPhoto.url, selectedPhoto.mediaType) : null;
 
   return (
     <div className="space-y-8" id="media-gallery-component">
@@ -270,16 +279,30 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
                       </div>
                     </div>
 
-                    <div className="space-y-1">
-                      <label className="block font-bold text-[#0D5230] uppercase">Image URL *</label>
-                      <input
-                        type="url"
-                        required
-                        value={newUrl}
-                        onChange={(e) => setNewUrl(e.target.value)}
-                        placeholder="Paste image web URL (https://...)"
-                        className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-mono text-[11px] bg-slate-50"
-                      />
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="space-y-1 sm:col-span-1">
+                        <label className="block font-bold text-[#0D5230] uppercase">Media Type *</label>
+                        <select
+                          value={newMediaType}
+                          onChange={(e: any) => setNewMediaType(e.target.value)}
+                          className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-sans font-bold bg-slate-50 cursor-pointer"
+                        >
+                          <option value="image">🖼️ Photo Image</option>
+                          <option value="video">🎥 Video Link</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1 sm:col-span-2">
+                        <label className="block font-bold text-[#0D5230] uppercase">Image / Video / Google Drive Link *</label>
+                        <input
+                          type="url"
+                          required
+                          value={newUrl}
+                          onChange={(e) => setNewUrl(e.target.value)}
+                          placeholder="https://... or Google Drive link (drive.google.com/file/d/...)"
+                          className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-mono text-[11px] bg-slate-50"
+                        />
+                      </div>
                     </div>
 
                     <div className="space-y-1">
@@ -390,6 +413,7 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="gallery-photos-grid">
           {filteredPhotos.map((photo, index) => {
             const hasLiked = photo.likes.includes(currentUser.email.toLowerCase().trim());
+            const parsed = parseMediaUrl(photo.url, photo.mediaType);
             
             return (
               <motion.div
@@ -400,20 +424,46 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
                 onClick={() => setSelectedPhoto(photo)}
                 className="bg-white border-2 border-slate-200 hover:border-[#0D5230] cursor-pointer transition-all flex flex-col group shadow-sm hover:shadow-[4px_4px_12px_rgba(13,82,48,0.08)]"
               >
-                {/* Photo Image Wrapper */}
-                <div className="relative h-48 overflow-hidden bg-slate-100">
-                  <img
-                    src={photo.url}
-                    alt={photo.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      // Fallback image in case Unsplash or custom link is broken
-                      (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=600";
-                    }}
-                  />
-                  <span className="absolute bottom-3 left-3 bg-[#0D5230] text-[9px] text-white font-sans font-bold px-2 py-0.5 uppercase tracking-wider">
-                    {photo.tag}
+                {/* Photo/Video Media Wrapper */}
+                <div className="relative h-48 overflow-hidden bg-slate-900 flex items-center justify-center">
+                  {parsed.mediaType === 'video' ? (
+                    parsed.isEmbed ? (
+                      <div className="relative w-full h-full bg-slate-950 flex items-center justify-center">
+                        <iframe
+                          src={parsed.displayUrl}
+                          className="w-full h-full border-0 pointer-events-none opacity-80"
+                          title={photo.title}
+                        />
+                        <div className="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/10 transition-colors">
+                          <div className="p-3 bg-[#0D5230] text-white rounded-full shadow-lg group-hover:scale-110 transition-transform">
+                            <Play className="h-6 w-6 fill-white ml-0.5" />
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="relative w-full h-full bg-slate-950 flex items-center justify-center">
+                        <video src={parsed.displayUrl} className="w-full h-full object-cover opacity-80" muted />
+                        <div className="absolute inset-0 bg-black/30 flex items-center justify-center group-hover:bg-black/10 transition-colors">
+                          <div className="p-3 bg-[#0D5230] text-white rounded-full shadow-lg group-hover:scale-110 transition-transform">
+                            <Play className="h-6 w-6 fill-white ml-0.5" />
+                          </div>
+                        </div>
+                      </div>
+                    )
+                  ) : (
+                    <img
+                      src={parsed.displayUrl}
+                      alt={photo.title}
+                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      referrerPolicy="no-referrer"
+                      onError={(e) => {
+                        (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=600";
+                      }}
+                    />
+                  )}
+                  <span className="absolute bottom-3 left-3 bg-[#0D5230] text-[9px] text-white font-sans font-bold px-2 py-0.5 uppercase tracking-wider z-10 flex items-center gap-1">
+                    {parsed.mediaType === 'video' && <Film className="h-3 w-3 inline" />}
+                    <span>{photo.tag}</span>
                   </span>
                 </div>
 
@@ -464,47 +514,66 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
 
       {/* 5. Immersive Lightbox Modal with Likes and Comments */}
       <AnimatePresence>
-        {selectedPhoto && (
+        {selectedPhoto && parsedModal && (
           <div 
             className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4 sm:p-6 backdrop-blur-sm overflow-y-auto"
             onClick={() => setSelectedPhoto(null)}
           >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white w-full max-w-4xl max-h-[90vh] md:max-h-[85vh] rounded-none border-2 border-slate-800 shadow-2xl overflow-hidden flex flex-col md:flex-row font-serif"
-            >
-              
-              {/* Left Side: Massive Image View */}
-              <div className="md:w-3/5 bg-slate-950 flex flex-col justify-between relative min-h-[300px] md:min-h-0">
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                onClick={(e) => e.stopPropagation()}
+                className="bg-white w-full max-w-4xl max-h-[90vh] md:max-h-[85vh] rounded-none border-2 border-slate-800 shadow-2xl overflow-hidden flex flex-col md:flex-row font-serif"
+              >
                 
-                {/* Photo Tag Badge */}
-                <span className="absolute top-4 left-4 bg-[#0D5230] text-[9px] text-white font-sans font-bold px-2 py-0.5 uppercase tracking-wider z-10">
-                  {selectedPhoto.tag}
-                </span>
+                {/* Left Side: Massive Image/Video View */}
+                <div className="md:w-3/5 bg-slate-950 flex flex-col justify-between relative min-h-[300px] md:min-h-0">
+                  
+                  {/* Photo Tag Badge */}
+                  <span className="absolute top-4 left-4 bg-[#0D5230] text-[9px] text-white font-sans font-bold px-2 py-0.5 uppercase tracking-wider z-10 flex items-center gap-1">
+                    {parsedModal.mediaType === 'video' && <Film className="h-3 w-3" />}
+                    <span>{selectedPhoto.tag}</span>
+                  </span>
 
-                <div className="flex-1 flex items-center justify-center overflow-hidden bg-black/30">
-                  <img
-                    src={selectedPhoto.url}
-                    alt={selectedPhoto.title}
-                    className="max-h-[50vh] md:max-h-[80vh] w-full object-contain"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=600";
-                    }}
-                  />
-                </div>
+                  <div className="flex-1 flex items-center justify-center overflow-hidden bg-black/30">
+                    {parsedModal.mediaType === 'video' ? (
+                      parsedModal.isEmbed ? (
+                        <iframe
+                          src={parsedModal.displayUrl}
+                          className="w-full h-[320px] md:h-[480px] border-0"
+                          title={selectedPhoto.title}
+                          allow="autoplay; encrypted-media; picture-in-picture"
+                          allowFullScreen
+                        />
+                      ) : (
+                        <video
+                          src={parsedModal.displayUrl}
+                          controls
+                          className="max-h-[50vh] md:max-h-[80vh] w-full object-contain bg-black"
+                        />
+                      )
+                    ) : (
+                      <img
+                        src={parsedModal.displayUrl}
+                        alt={selectedPhoto.title}
+                        className="max-h-[50vh] md:max-h-[80vh] w-full object-contain"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=600";
+                        }}
+                      />
+                    )}
+                  </div>
 
-                {/* Image overlay description block */}
-                <div className="bg-black/75 p-4 border-t border-white/10 text-white space-y-1 text-left">
-                  <h3 className="font-bold text-base tracking-tight">{selectedPhoto.title}</h3>
-                  {selectedPhoto.description && (
-                    <p className="text-xs text-slate-300 font-sans leading-relaxed">{selectedPhoto.description}</p>
-                  )}
+                  {/* Image overlay description block */}
+                  <div className="bg-black/75 p-4 border-t border-white/10 text-white space-y-1 text-left">
+                    <h3 className="font-bold text-base tracking-tight">{selectedPhoto.title}</h3>
+                    {selectedPhoto.description && (
+                      <p className="text-xs text-slate-300 font-sans leading-relaxed">{selectedPhoto.description}</p>
+                    )}
+                  </div>
                 </div>
-              </div>
 
               {/* Right Side: Comments and Interactions Ledger */}
               <div className="md:w-2/5 flex flex-col justify-between bg-slate-50 border-t md:border-t-0 md:border-l border-slate-200 max-h-[50vh] md:max-h-full">
