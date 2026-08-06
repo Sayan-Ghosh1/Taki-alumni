@@ -223,15 +223,21 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   };
 
   const handleDeleteNotice = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this notice?')) return;
     try {
       const res = await fetch(`/api/admin/notices/${id}`, {
         method: 'DELETE',
-        headers: { 'x-admin-role': 'admin' }
+        headers: { 
+          'x-admin-role': 'admin',
+          'x-user-email': currentUser.email
+        }
       });
       if (res.ok) {
+        setNotices(prev => prev.filter(n => String(n.id) !== String(id)));
         showSuccess('Notice deleted.');
         fetchAllAdminData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to delete notice.');
       }
     } catch (err) {
       setError('Error deleting notice.');
@@ -304,15 +310,21 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   };
 
   const handleDeleteAnnouncement = async (id: string) => {
-    if (!window.confirm('Delete this announcement?')) return;
     try {
       const res = await fetch(`/api/admin/announcements/${id}`, {
         method: 'DELETE',
-        headers: { 'x-admin-role': 'admin' }
+        headers: { 
+          'x-admin-role': 'admin',
+          'x-user-email': currentUser.email
+        }
       });
       if (res.ok) {
+        setAnnouncements(prev => prev.filter(a => String(a.id) !== String(id)));
         showSuccess('Announcement removed.');
         fetchAllAdminData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to delete announcement.');
       }
     } catch (err) {
       setError('Failed to delete announcement.');
@@ -369,15 +381,21 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   };
 
   const handleDeleteMedia = async (id: string) => {
-    if (!window.confirm('Delete media post from gallery?')) return;
     try {
       const res = await fetch(`/api/admin/gallery/${id}`, {
         method: 'DELETE',
-        headers: { 'x-admin-role': 'admin' }
+        headers: { 
+          'x-admin-role': 'admin',
+          'x-user-email': currentUser.email
+        }
       });
       if (res.ok) {
+        setPhotos(prev => prev.filter(p => String(p.id) !== String(id)));
         showSuccess('Media item deleted.');
         fetchAllAdminData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to delete media item.');
       }
     } catch (err) {
       setError('Error deleting gallery item.');
@@ -436,7 +454,6 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   };
 
   const handleDeletePlan = async (id: string) => {
-    if (!window.confirm('Delete this membership plan?')) return;
     try {
       const res = await fetch(`/api/admin/membership/plans/${id}`, {
         method: 'DELETE',
@@ -513,7 +530,6 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   };
 
   const handleDeleteAlumni = async (id: string) => {
-    if (!window.confirm('Delete this alumni profile card from directory?')) return;
     try {
       const res = await fetch(`/api/admin/alumni/directory/${id}`, {
         method: 'DELETE',

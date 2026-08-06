@@ -16,7 +16,8 @@ import {
   HeartHandshake,
   Calendar,
   X,
-  PlusCircle
+  PlusCircle,
+  Trash2
 } from 'lucide-react';
 import { UserProfile, AlumniNotice } from '../types';
 
@@ -106,6 +107,30 @@ export default function NoticeBoard({ currentUser }: NoticeBoardProps) {
       setError('Failed to connect and publish notice.');
     } finally {
       setFormSubmitting(false);
+    }
+  };
+
+  const handleDeleteNotice = async (noticeId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+
+    try {
+      const response = await fetch(`/api/notices/${noticeId}`, {
+        method: 'DELETE',
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-admin-role': currentUser.role === 'admin' ? 'admin' : '',
+          'x-user-email': currentUser.email
+        }
+      });
+
+      if (response.ok) {
+        setNotices(prev => prev.filter(n => String(n.id) !== String(noticeId)));
+      } else {
+        const data = await response.json().catch(() => ({}));
+        console.warn(data.error || "Failed to delete notice.");
+      }
+    } catch (err) {
+      console.error('Error deleting notice:', err);
     }
   };
 
@@ -376,13 +401,24 @@ export default function NoticeBoard({ currentUser }: NoticeBoardProps) {
                       <span>{notice.category}</span>
                     </span>
 
-                    {/* Pin label */}
-                    {notice.isPinned && (
-                      <span className="bg-amber-400 text-amber-950 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider flex items-center gap-0.5 border border-amber-500">
-                        <Pin className="h-2.5 w-2.5 fill-amber-950" />
-                        <span>PINNED BY EXEC</span>
-                      </span>
-                    )}
+                    {/* Right action/pin labels */}
+                    <div className="flex items-center gap-1.5">
+                      {notice.isPinned && (
+                        <span className="bg-amber-400 text-amber-950 px-2 py-0.5 text-[8px] font-black uppercase tracking-wider flex items-center gap-0.5 border border-amber-500">
+                          <Pin className="h-2.5 w-2.5 fill-amber-950" />
+                          <span>PINNED BY EXEC</span>
+                        </span>
+                      )}
+                      {(currentUser.role === 'admin' || notice.postedBy?.email?.toLowerCase() === currentUser.email?.toLowerCase()) && (
+                        <button
+                          onClick={(e) => handleDeleteNotice(notice.id, e)}
+                          className="p-1.5 text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer rounded"
+                          title="Delete notice"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
 
                   </div>
 

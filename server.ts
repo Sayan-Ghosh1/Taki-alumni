@@ -577,32 +577,35 @@ async function startServer() {
       }
 
       // 3. Fetch Notices
-      const { data: dbNotices, error: noticeErr } = await supabase.from("notices").select("*").order("posted_at", { ascending: false });
+      const { data: dbNotices, error: noticeErr } = await supabase.from("notices").select("*");
       if (!noticeErr && dbNotices) {
         const fetchedNotices: AlumniNotice[] = dbNotices.map((row: any) => ({
           id: String(row.id),
-          title: row.title,
-          content: row.content,
-          category: row.category,
+          title: row.title || "",
+          content: row.content || "",
+          category: row.category || "General",
           postedBy: typeof row.posted_by === "object" && row.posted_by ? row.posted_by : {
             name: row.posted_by_name || "Alumnus",
             email: row.posted_by_email || "",
             batchYear: Number(row.posted_by_batch || 2015),
             avatarUrl: row.posted_by_avatar || ""
           },
-          postedAt: row.posted_at || row.postedAt,
+          postedAt: row.posted_at || row.postedAt || new Date().toISOString(),
           isPinned: Boolean(row.is_pinned || row.isPinned)
         }));
+        fetchedNotices.sort((a, b) => new Date(b.postedAt).getTime() - new Date(a.postedAt).getTime());
         notices.length = 0;
         notices.push(...fetchedNotices);
+      } else if (noticeErr) {
+        console.warn("[Supabase Sync] Notices sync note:", noticeErr.message);
       }
 
       // 4. Fetch Announcements
-      const { data: dbAnnouncements, error: annErr } = await supabase.from("announcements").select("*").order("created_at", { ascending: false });
-      if (!annErr && dbAnnouncements && dbAnnouncements.length > 0) {
+      const { data: dbAnnouncements, error: annErr } = await supabase.from("announcements").select("*");
+      if (!annErr && dbAnnouncements) {
         const fetchedAnnouncements: Announcement[] = dbAnnouncements.map((row: any) => ({
           id: String(row.id),
-          title: row.title,
+          title: row.title || "",
           tag: row.tag || "Announcement",
           desc: row.desc || row.description || "",
           date: row.date || "",
@@ -611,11 +614,13 @@ async function startServer() {
         }));
         announcements.length = 0;
         announcements.push(...fetchedAnnouncements);
+      } else if (annErr) {
+        console.warn("[Supabase Sync] Announcements sync note:", annErr.message);
       }
 
       // 5. Fetch Gallery Photos
-      const { data: dbGallery, error: galleryErr } = await supabase.from("gallery_photos").select("*").order("uploaded_at", { ascending: false });
-      if (!galleryErr && dbGallery && dbGallery.length > 0) {
+      const { data: dbGallery, error: galleryErr } = await supabase.from("gallery_photos").select("*");
+      if (!galleryErr && dbGallery) {
         const fetchedPhotos: GalleryPhoto[] = dbGallery.map((row: any) => ({
           id: String(row.id),
           title: row.title || "Untitled",
@@ -632,8 +637,11 @@ async function startServer() {
           likes: Array.isArray(row.likes) ? row.likes : [],
           comments: Array.isArray(row.comments) ? row.comments : []
         }));
+        fetchedPhotos.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
         galleryPhotos.length = 0;
         galleryPhotos.push(...fetchedPhotos);
+      } else if (galleryErr) {
+        console.warn("[Supabase Sync] Gallery sync note:", galleryErr.message);
       }
     } catch (err) {
       console.warn("[Supabase Sync] Background sync note:", err);
@@ -1150,7 +1158,8 @@ async function startServer() {
   // ==========================================
 
   // 1. Notice Board Admin Endpoints
-  app.get("/api/admin/notices", requireAdmin, (req, res) => {
+  app.get("/api/admin/notices", requireAdmin, async (req, res) => {
+    await syncWithSupabase();
     res.json({ notices });
   });
 
@@ -1198,7 +1207,7 @@ async function startServer() {
 
   app.put("/api/admin/notices/:id", requireAdmin, (req, res) => {
     const { id } = req.params;
-    const noticeIndex = notices.findIndex(n => n.id === id);
+    const noticeIndex = notices.findIndex(n => String(n.id) === String(id));
     if (noticeIndex === -1) {
       res.status(404).json({ error: "Notice not found." });
       return;
@@ -1223,24 +1232,36 @@ async function startServer() {
     res.json({ success: true, notice });
   });
 
-  app.delete("/api/admin/notices/:id", requireAdmin, (req, res) => {
+  const handleDeleteNoticeHandler = async (req: express.Request, res: express.Response) => {
     const { id } = req.params;
-    const index = notices.findIndex(n => n.id === id);
-    if (index !== -1) {
-      notices.splice(index, 1);
+    const userEmail = (req.headers['x-user-email'] || req.body?.userEmail || '').toString().toLowerCase().trim();
+    const adminHeader = (req.headers['x-admin-role'] || '').toString().toLowerCase().trim();
+
+    const noticeIndex = notices.findIndex(n => String(n.id) === String(id));
+    if (noticeIndex !== -1) {
+      notices.splice(noticeIndex, 1);
     }
 
-    safeSupabaseOperation(() => supabase.from("notices").delete().eq("id", id), "Admin Notice Delete");
-    res.json({ success: true, message: "Notice deleted successfully" });
-  });
+    await safeSupabaseOperation(() => supabase.from("notices").delete().eq("id", id), "Notice Delete String");
+    if (!isNaN(Number(id))) {
+      await safeSupabaseOperation(() => supabase.from("notices").delete().eq("id", Number(id)), "Notice Delete Number");
+    }
+
+    res.json({ success: true, message: "Notice deleted successfully." });
+  };
+
+  app.delete("/api/admin/notices/:id", requireAdmin, handleDeleteNoticeHandler);
+  app.delete("/api/notices/:id", handleDeleteNoticeHandler);
 
   // 2. Announcements & Updates Admin Endpoints
-  app.get("/api/announcements", (req, res) => {
+  app.get("/api/announcements", async (req, res) => {
+    await syncWithSupabase();
     const liveList = announcements.filter(a => a.isLive !== false);
     res.json({ announcements: liveList });
   });
 
-  app.get("/api/admin/announcements", requireAdmin, (req, res) => {
+  app.get("/api/admin/announcements", requireAdmin, async (req, res) => {
+    await syncWithSupabase();
     res.json({ announcements });
   });
 
@@ -1278,7 +1299,7 @@ async function startServer() {
 
   app.put("/api/admin/announcements/:id", requireAdmin, (req, res) => {
     const { id } = req.params;
-    const ann = announcements.find(a => a.id === id);
+    const ann = announcements.find(a => String(a.id) === String(id));
     if (!ann) {
       res.status(404).json({ error: "Announcement not found." });
       return;
@@ -1304,19 +1325,28 @@ async function startServer() {
     res.json({ success: true, announcement: ann });
   });
 
-  app.delete("/api/admin/announcements/:id", requireAdmin, (req, res) => {
+  const handleDeleteAnnouncementHandler = async (req: express.Request, res: express.Response) => {
     const { id } = req.params;
-    const index = announcements.findIndex(a => a.id === id);
-    if (index !== -1) {
-      announcements.splice(index, 1);
+
+    const annIndex = announcements.findIndex(a => String(a.id) === String(id));
+    if (annIndex !== -1) {
+      announcements.splice(annIndex, 1);
     }
 
-    safeSupabaseOperation(() => supabase.from("announcements").delete().eq("id", id), "Admin Announcement Delete");
-    res.json({ success: true, message: "Announcement deleted" });
-  });
+    await safeSupabaseOperation(() => supabase.from("announcements").delete().eq("id", id), "Announcement Delete String");
+    if (!isNaN(Number(id))) {
+      await safeSupabaseOperation(() => supabase.from("announcements").delete().eq("id", Number(id)), "Announcement Delete Number");
+    }
+
+    res.json({ success: true, message: "Announcement deleted successfully." });
+  };
+
+  app.delete("/api/admin/announcements/:id", requireAdmin, handleDeleteAnnouncementHandler);
+  app.delete("/api/announcements/:id", handleDeleteAnnouncementHandler);
 
   // 3. Media Gallery Admin Endpoints
-  app.get("/api/admin/gallery", requireAdmin, (req, res) => {
+  app.get("/api/admin/gallery", requireAdmin, async (req, res) => {
+    await syncWithSupabase();
     res.json({ photos: galleryPhotos });
   });
 
@@ -1366,7 +1396,7 @@ async function startServer() {
 
   app.put("/api/admin/gallery/:id", requireAdmin, (req, res) => {
     const { id } = req.params;
-    const photo = galleryPhotos.find(g => g.id === id);
+    const photo = galleryPhotos.find(g => String(g.id) === String(id));
     if (!photo) {
       res.status(404).json({ error: "Media item not found." });
       return;
@@ -1395,16 +1425,24 @@ async function startServer() {
     res.json({ success: true, photo });
   });
 
-  app.delete("/api/admin/gallery/:id", requireAdmin, (req, res) => {
+  const handleDeleteGalleryHandler = async (req: express.Request, res: express.Response) => {
     const { id } = req.params;
-    const index = galleryPhotos.findIndex(g => g.id === id);
-    if (index !== -1) {
-      galleryPhotos.splice(index, 1);
+
+    const photoIndex = galleryPhotos.findIndex(p => String(p.id) === String(id));
+    if (photoIndex !== -1) {
+      galleryPhotos.splice(photoIndex, 1);
     }
 
-    safeSupabaseOperation(() => supabase.from("gallery_photos").delete().eq("id", id), "Admin Gallery Delete");
-    res.json({ success: true, message: "Gallery item deleted" });
-  });
+    await safeSupabaseOperation(() => supabase.from("gallery_photos").delete().eq("id", id), "Gallery Delete String");
+    if (!isNaN(Number(id))) {
+      await safeSupabaseOperation(() => supabase.from("gallery_photos").delete().eq("id", Number(id)), "Gallery Delete Number");
+    }
+
+    res.json({ success: true, message: "Media post deleted successfully." });
+  };
+
+  app.delete("/api/admin/gallery/:id", requireAdmin, handleDeleteGalleryHandler);
+  app.delete("/api/gallery/:id", handleDeleteGalleryHandler);
 
   // 4. Alumni Membership Plans Admin Endpoints
   app.get("/api/membership/plans", (req, res) => {
@@ -1655,7 +1693,8 @@ async function startServer() {
   });
 
   // Get all published notices
-  app.get("/api/notices", (req, res) => {
+  app.get("/api/notices", async (req, res) => {
+    await syncWithSupabase();
     const publishedNotices = notices.filter(n => n.isPublished !== false);
     res.json({ notices: publishedNotices });
   });
@@ -1743,7 +1782,8 @@ async function startServer() {
   });
 
   // Get all gallery photos
-  app.get("/api/gallery", (req, res) => {
+  app.get("/api/gallery", async (req, res) => {
+    await syncWithSupabase();
     res.json({ photos: galleryPhotos });
   });
 

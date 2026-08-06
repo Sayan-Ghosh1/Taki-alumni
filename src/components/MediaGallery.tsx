@@ -16,7 +16,8 @@ import {
   Send,
   Check,
   Film,
-  Play
+  Play,
+  Trash2
 } from 'lucide-react';
 import { UserProfile, GalleryPhoto } from '../types';
 import { parseMediaUrl } from '../utils/media';
@@ -149,6 +150,33 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
       console.error('Error posting comment:', err);
     } finally {
       setCommentSubmitting(false);
+    }
+  };
+
+  const handleDeletePhoto = async (photoId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+
+    try {
+      const response = await fetch(`/api/gallery/${photoId}`, {
+        method: 'DELETE',
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-admin-role': currentUser.role === 'admin' ? 'admin' : '',
+          'x-user-email': currentUser.email
+        }
+      });
+
+      if (response.ok) {
+        setPhotos(prev => prev.filter(p => p.id !== photoId));
+        if (selectedPhoto && selectedPhoto.id === photoId) {
+          setSelectedPhoto(null);
+        }
+      } else {
+        const data = await response.json().catch(() => ({}));
+        console.warn(data.error || "Failed to delete media post.");
+      }
+    } catch (err) {
+      console.error('Error deleting photo:', err);
     }
   };
 
@@ -465,6 +493,15 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
                     {parsed.mediaType === 'video' && <Film className="h-3 w-3 inline" />}
                     <span>{photo.tag}</span>
                   </span>
+                  {(currentUser.role === 'admin' || photo.uploadedBy?.email?.toLowerCase() === currentUser.email.toLowerCase()) && (
+                    <button
+                      onClick={(e) => handleDeletePhoto(photo.id, e)}
+                      className="absolute top-2 right-2 p-1.5 bg-red-600/90 hover:bg-red-700 text-white rounded z-20 shadow transition-transform hover:scale-105 cursor-pointer"
+                      title="Delete media post"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
 
                 {/* Card Details */}
@@ -586,13 +623,25 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
                     <span className="text-slate-600 block text-[10px] mt-0.5">Batch of {selectedPhoto.uploadedBy.batchYear} • {new Date(selectedPhoto.uploadedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
                   </div>
                   
-                  <button
-                    onClick={() => setSelectedPhoto(null)}
-                    className="p-1.5 hover:bg-slate-100 border border-slate-200 rounded-none text-slate-500 hover:text-slate-950 transition-colors cursor-pointer"
-                    title="Close Overlay"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {(currentUser.role === 'admin' || selectedPhoto.uploadedBy?.email?.toLowerCase() === currentUser.email.toLowerCase()) && (
+                      <button
+                        onClick={(e) => handleDeletePhoto(selectedPhoto.id, e)}
+                        className="p-1.5 hover:bg-red-50 text-red-600 border border-red-200 rounded-none transition-colors cursor-pointer flex items-center gap-1 text-[11px] font-bold"
+                        title="Delete Post"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Delete</span>
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setSelectedPhoto(null)}
+                      className="p-1.5 hover:bg-slate-100 border border-slate-200 rounded-none text-slate-500 hover:text-slate-950 transition-colors cursor-pointer"
+                      title="Close Overlay"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Comment Scroll View */}

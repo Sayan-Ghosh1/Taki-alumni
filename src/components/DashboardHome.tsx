@@ -17,7 +17,8 @@ import {
   Phone,
   CreditCard,
   Megaphone,
-  Pin
+  Pin,
+  Trash2
 } from 'lucide-react';
 import Events from './Events';
 import MembershipCard from './MembershipCard';
@@ -64,6 +65,30 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
     };
     fetchNoticesAndAnnouncements();
   }, []);
+
+  const handleDeleteAnnouncement = async (annId: string, e?: React.MouseEvent) => {
+    if (e) e.stopPropagation();
+
+    try {
+      const response = await fetch(`/api/announcements/${annId}`, {
+        method: 'DELETE',
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-admin-role': user.role === 'admin' ? 'admin' : '',
+          'x-user-email': user.email
+        }
+      });
+
+      if (response.ok) {
+        setAnnouncements(prev => prev.filter(a => String(a.id) !== String(annId)));
+      } else {
+        const data = await response.json().catch(() => ({}));
+        console.warn(data.error || "Failed to delete announcement.");
+      }
+    } catch (err) {
+      console.error('Error deleting announcement:', err);
+    }
+  };
 
   const QuickFact = ({ icon: Icon, title, desc, value }: { icon: any, title: string, desc: string, value: string }) => (
     <div className="bg-white border-2 border-[#0D5230] p-5 hover:scale-[1.01] transition-transform flex items-start gap-4 shadow-[3px_3px_0px_0px_rgba(13,82,48,0.15)]">
@@ -289,10 +314,21 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
                       }`}>
                         {ann.tag}
                       </span>
-                      <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
-                        <Clock className="h-3.5 w-3.5" />
-                        {ann.date}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
+                          <Clock className="h-3.5 w-3.5" />
+                          {ann.date}
+                        </span>
+                        {user.role === 'admin' && (
+                          <button
+                            onClick={(e) => handleDeleteAnnouncement(ann.id, e)}
+                            className="p-1 text-red-600 hover:text-red-700 bg-red-50 hover:bg-red-100 border border-red-200 transition-colors cursor-pointer rounded"
+                            title="Delete announcement"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <h4 className="text-md font-bold text-[#1A1A1A] hover:text-[#0D5230] transition-colors cursor-pointer font-serif">
                       {ann.title}
