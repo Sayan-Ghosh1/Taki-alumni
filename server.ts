@@ -596,6 +596,22 @@ async function startServer() {
         notices.length = 0;
         notices.push(...fetchedNotices);
       }
+
+      // 4. Fetch Announcements
+      const { data: dbAnnouncements, error: annErr } = await supabase.from("announcements").select("*").order("created_at", { ascending: false });
+      if (!annErr && dbAnnouncements && dbAnnouncements.length > 0) {
+        const fetchedAnnouncements: Announcement[] = dbAnnouncements.map((row: any) => ({
+          id: String(row.id),
+          title: row.title,
+          tag: row.tag || "Announcement",
+          desc: row.desc || row.description || "",
+          date: row.date || "",
+          isHighlight: Boolean(row.is_highlight || row.isHighlight),
+          isLive: Boolean(row.is_live !== undefined ? row.is_live : row.isLive !== undefined ? row.isLive : true)
+        }));
+        announcements.length = 0;
+        announcements.push(...fetchedAnnouncements);
+      }
     } catch (err) {
       console.warn("[Supabase Sync] Background sync note:", err);
     }
@@ -1126,7 +1142,7 @@ async function startServer() {
     const user = users.find(u => u.email.toLowerCase() === emailToUse.toLowerCase()) || users.find(u => u.role === 'admin');
 
     const newNotice: AlumniNotice = {
-      id: "n" + (notices.length + 1),
+      id: "notice_" + Date.now(),
       title: title.trim(),
       content: content.trim(),
       category: category as any,
@@ -1143,7 +1159,7 @@ async function startServer() {
 
     notices.unshift(newNotice);
 
-    safeSupabaseOperation(() => supabase.from("notices").insert({
+    safeSupabaseOperation(() => supabase.from("notices").upsert({
       id: newNotice.id,
       title: newNotice.title,
       content: newNotice.content,
@@ -1224,7 +1240,7 @@ async function startServer() {
 
     announcements.unshift(newAnn);
 
-    safeSupabaseOperation(() => supabase.from("announcements").insert({
+    safeSupabaseOperation(() => supabase.from("announcements").upsert({
       id: newAnn.id,
       title: newAnn.title,
       tag: newAnn.tag,
@@ -1608,9 +1624,10 @@ async function startServer() {
     res.json({ success: true, renewal });
   });
 
-  // Get all notices
+  // Get all published notices
   app.get("/api/notices", (req, res) => {
-    res.json({ notices });
+    const publishedNotices = notices.filter(n => n.isPublished !== false);
+    res.json({ notices: publishedNotices });
   });
 
   // Post a new notice
@@ -1629,7 +1646,7 @@ async function startServer() {
     }
 
     const newNotice: AlumniNotice = {
-      id: "n" + (notices.length + 1),
+      id: "notice_" + Date.now(),
       title: title.trim(),
       content: content.trim(),
       category: category as any,
@@ -1639,21 +1656,24 @@ async function startServer() {
         batchYear: user.batchYear,
         avatarUrl: user.avatarUrl
       },
-      postedAt: new Date().toISOString()
+      postedAt: new Date().toISOString(),
+      isPinned: false,
+      isPublished: true
     };
 
-    // Prepend new notice, but keep pinned notices at the very top
+    // Prepend new notice
     notices.unshift(newNotice);
 
     // Async write to Supabase
-    safeSupabaseOperation(() => supabase.from("notices").insert({
+    safeSupabaseOperation(() => supabase.from("notices").upsert({
       id: newNotice.id,
       title: newNotice.title,
       content: newNotice.content,
       category: newNotice.category,
       posted_by: newNotice.postedBy,
       posted_at: newNotice.postedAt,
-      is_pinned: newNotice.isPinned || false
+      is_pinned: false,
+      is_published: true
     }), "Post Notice");
     
     res.status(201).json({ success: true, notice: newNotice });

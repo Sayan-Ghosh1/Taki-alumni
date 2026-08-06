@@ -132,8 +132,11 @@ CREATE TABLE IF NOT EXISTS public.notices (
     posted_by JSONB,
     posted_at TEXT,
     is_pinned BOOLEAN DEFAULT FALSE,
+    is_published BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.notices ADD COLUMN IF NOT EXISTS is_published BOOLEAN DEFAULT TRUE;
 
 CREATE TABLE IF NOT EXISTS public.renewals (
     id TEXT PRIMARY KEY,
@@ -148,19 +151,33 @@ CREATE TABLE IF NOT EXISTS public.renewals (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS public.announcements (
+    id TEXT PRIMARY KEY,
+    tag TEXT,
+    title TEXT,
+    "desc" TEXT,
+    date TEXT,
+    is_highlight BOOLEAN DEFAULT FALSE,
+    is_live BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.renewals ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Allow anon access users" ON public.users;
 DROP POLICY IF EXISTS "Allow anon access chat" ON public.chat_messages;
 DROP POLICY IF EXISTS "Allow anon access notices" ON public.notices;
+DROP POLICY IF EXISTS "Allow anon access announcements" ON public.announcements;
 DROP POLICY IF EXISTS "Allow anon access renewals" ON public.renewals;
 
 CREATE POLICY "Allow anon access users" ON public.users FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access chat" ON public.chat_messages FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access notices" ON public.notices FOR ALL USING (true) WITH CHECK (true);
+CREATE POLICY "Allow anon access announcements" ON public.announcements FOR ALL USING (true) WITH CHECK (true);
 CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (true) WITH CHECK (true);`;
   const [showAppStoreModal, setShowAppStoreModal] = useState(false);
   const [googleEmailInput, setGoogleEmailInput] = useState('sayantanroy58581@gmail.com');

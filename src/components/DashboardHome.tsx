@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import React, { useState, useEffect } from 'react';
-import { UserProfile, MembershipStatus, AlumniNotice } from '../types';
+import { UserProfile, MembershipStatus, AlumniNotice, Announcement } from '../types';
 import { 
   Award, 
   Users, 
@@ -37,51 +37,33 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
   const [isCardOpen, setIsCardOpen] = useState(false);
   const [notices, setNotices] = useState<AlumniNotice[]>([]);
   const [noticesLoading, setNoticesLoading] = useState(true);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [announcementsLoading, setAnnouncementsLoading] = useState(true);
 
   useEffect(() => {
-    const fetchNotices = async () => {
+    const fetchNoticesAndAnnouncements = async () => {
       try {
-        const response = await fetch('/api/notices');
-        if (response.ok) {
-          const data = await response.json();
+        const [noticesRes, annRes] = await Promise.all([
+          fetch('/api/notices'),
+          fetch('/api/announcements')
+        ]);
+        if (noticesRes.ok) {
+          const data = await noticesRes.json();
           setNotices(data.notices || []);
         }
+        if (annRes.ok) {
+          const data = await annRes.json();
+          setAnnouncements(data.announcements || []);
+        }
       } catch (err) {
-        console.error('Error loading notices on home:', err);
+        console.error('Error loading notices/announcements on home:', err);
       } finally {
         setNoticesLoading(false);
+        setAnnouncementsLoading(false);
       }
     };
-    fetchNotices();
+    fetchNoticesAndAnnouncements();
   }, []);
-
-  // Key historic updates or announcements for Taki House High School Alumni
-  const announcements = [
-    {
-      id: 1,
-      tag: "Reunion 2026",
-      title: "94th Annual Winter Reunion & General Body Meeting",
-      desc: "Join us on December 20, 2026, at the school main grounds. Special cultural performance by current students followed by Alumnus Gala.",
-      date: "Dec 20, 2026",
-      isHighlight: true
-    },
-    {
-      id: 2,
-      tag: "Social Work",
-      title: "Sundarban Relief & School Book Distribution Drive",
-      desc: "Taki Boys Alumni Association is collecting donations and educational kits for primary students in coastal Bengal. Join hands!",
-      date: "Ongoing",
-      isHighlight: false
-    },
-    {
-      id: 3,
-      tag: "Legacy",
-      title: "Inauguration of New Physics Lab Wing",
-      desc: "Thanks to the generous donation from the Batch of 1982, our school's state-of-the-art physics laboratory is now fully operational.",
-      date: "Published Yesterday",
-      isHighlight: false
-    }
-  ];
 
   const QuickFact = ({ icon: Icon, title, desc, value }: { icon: any, title: string, desc: string, value: string }) => (
     <div className="bg-white border-2 border-[#0D5230] p-5 hover:scale-[1.01] transition-transform flex items-start gap-4 shadow-[3px_3px_0px_0px_rgba(13,82,48,0.15)]">
@@ -281,47 +263,57 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
             </div>
 
             <div className="space-y-4">
-              {announcements.map((ann) => (
-                <div 
-                  key={ann.id}
-                  className={`p-5 border-2 transition-all ${
-                    ann.isHighlight 
-                      ? "bg-green-50/50 border-[#0D5230] shadow-[4px_4px_0px_0px_rgba(13,82,48,0.25)]" 
-                      : "bg-white border-slate-300 hover:border-[#0D5230] hover:bg-green-50/10"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-4 mb-2">
-                    <span className={`px-2 py-0.5 rounded text-[10px] font-sans font-bold uppercase tracking-wider ${
-                      ann.isHighlight 
-                        ? "bg-[#0D5230] text-white" 
-                        : "bg-[#F0F7F4] text-[#0D5230] border border-[#0D5230]/20"
-                    }`}>
-                      {ann.tag}
-                    </span>
-                    <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
-                      {ann.date}
-                    </span>
-                  </div>
-                  <h4 className="text-md font-bold text-[#1A1A1A] hover:text-[#0D5230] transition-colors cursor-pointer font-serif">
-                    {ann.title}
-                  </h4>
-                  <p className="text-slate-600 text-sm mt-1.5 leading-relaxed font-sans">
-                    {ann.desc}
-                  </p>
-                  {ann.isHighlight && (
-                    <div className="mt-4 pt-3 border-t border-dashed border-[#0D5230]/20 flex justify-end">
-                      <button 
-                        onClick={() => onNavigate('chat')}
-                        className="text-xs font-bold text-[#0D5230] hover:text-[#0A4025] hover:underline flex items-center gap-1 cursor-pointer font-sans"
-                      >
-                        <span>Discuss with batchmates in chat</span>
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  )}
+              {announcementsLoading ? (
+                <div className="p-4 text-center border-2 border-dashed border-slate-200 text-slate-400 text-xs">
+                  Loading announcements...
                 </div>
-              ))}
+              ) : announcements.length === 0 ? (
+                <div className="p-4 text-center border-2 border-dashed border-slate-200 text-slate-400 text-xs">
+                  No announcements published yet.
+                </div>
+              ) : (
+                announcements.map((ann) => (
+                  <div 
+                    key={ann.id}
+                    className={`p-5 border-2 transition-all ${
+                      ann.isHighlight 
+                        ? "bg-green-50/50 border-[#0D5230] shadow-[4px_4px_0px_0px_rgba(13,82,48,0.25)]" 
+                        : "bg-white border-slate-300 hover:border-[#0D5230] hover:bg-green-50/10"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-4 mb-2">
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-sans font-bold uppercase tracking-wider ${
+                        ann.isHighlight 
+                          ? "bg-[#0D5230] text-white" 
+                          : "bg-[#F0F7F4] text-[#0D5230] border border-[#0D5230]/20"
+                      }`}>
+                        {ann.tag}
+                      </span>
+                      <span className="text-xs text-slate-500 font-mono flex items-center gap-1">
+                        <Clock className="h-3.5 w-3.5" />
+                        {ann.date}
+                      </span>
+                    </div>
+                    <h4 className="text-md font-bold text-[#1A1A1A] hover:text-[#0D5230] transition-colors cursor-pointer font-serif">
+                      {ann.title}
+                    </h4>
+                    <p className="text-slate-600 text-sm mt-1.5 leading-relaxed font-sans">
+                      {ann.desc}
+                    </p>
+                    {ann.isHighlight && (
+                      <div className="mt-4 pt-3 border-t border-dashed border-[#0D5230]/20 flex justify-end">
+                        <button 
+                          onClick={() => onNavigate('chat')}
+                          className="text-xs font-bold text-[#0D5230] hover:text-[#0A4025] hover:underline flex items-center gap-1 cursor-pointer font-sans"
+                        >
+                          <span>Discuss with batchmates in chat</span>
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
