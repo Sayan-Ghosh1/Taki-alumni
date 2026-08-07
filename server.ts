@@ -2,7 +2,7 @@ import express from "express";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { createClient } from "@supabase/supabase-js";
-import { MembershipStatus, MembershipTier, UserProfile, ChatMessage, RenewalSubmission, AlumniEvent, GalleryPhoto, AlumniNotice, Announcement, MembershipPlan } from "./src/types.js";
+import { MembershipStatus, MembershipTier, UserProfile, ChatMessage, RenewalSubmission, AlumniEvent, GalleryPhoto, AlumniNotice, Announcement, MembershipPlan, CommitteeMember } from "./src/types.js";
 
 // Initialize Supabase Client for Taki Alumni Project
 const SUPABASE_URL = "https://mxuiikbyhwuzaljajbjo.supabase.co";
@@ -91,6 +91,13 @@ async function startServer() {
       isPopular: false
     }
   ];
+
+  // Executive Committee & Advisory Committee Ledger Store
+  const DEFAULT_COMMITTEE_MEMBERS: CommitteeMember[] = [];
+
+  const committeeMembers: CommitteeMember[] = [...DEFAULT_COMMITTEE_MEMBERS];
+  const deletedCommitteeIds = new Set<string>();
+  const deletedCommitteeNames = new Set<string>();
 
   const chatMessages: ChatMessage[] = [
     {
@@ -488,6 +495,28 @@ async function startServer() {
         galleryPhotos.push(...fetchedPhotos);
       } else if (galleryErr) {
         console.warn("[Supabase Sync] Gallery sync note:", galleryErr.message);
+      }
+
+      // 7. Fetch Committee Members
+      const { data: dbCommittee, error: committeeErr } = await supabase.from("committee_members").select("*").order("display_order", { ascending: true });
+      if (!committeeErr && dbCommittee) {
+        const fetchedCommittee: CommitteeMember[] = dbCommittee
+          .map((row: any) => ({
+            id: String(row.id),
+            committeeType: row.committee_type || row.committeeType || 'executive',
+            category: row.category || 'officer_leadership',
+            roleTitle: row.role_title || row.roleTitle || '',
+            name: row.name || '',
+            batchYear: row.batch_year || row.batchYear || '',
+            description: row.description || '',
+            displayOrder: Number(row.display_order || row.displayOrder || 0),
+            specialTag: row.special_tag || row.specialTag || ''
+          }))
+          .filter(m => !deletedCommitteeIds.has(String(m.id)) && !deletedCommitteeNames.has(m.name));
+        committeeMembers.length = 0;
+        committeeMembers.push(...fetchedCommittee);
+      } else if (committeeErr) {
+        console.warn("[Supabase Sync] Committee members sync note:", committeeErr.message);
       }
     } catch (err) {
       console.warn("[Supabase Sync] Background sync note:", err);
@@ -1671,6 +1700,142 @@ async function startServer() {
     }), "User Gallery Create");
 
     res.status(201).json({ success: true, photo: newPhoto });
+  });
+
+  // Committee Public & Admin Endpoints
+  app.get("/api/committee", async (req, res) => {
+    await syncWithSupabase();
+    res.json({ committeeMembers });
+  });
+
+  app.get("/api/admin/committee", requireAdmin, async (req, res) => {
+    await syncWithSupabase();
+    res.json({ committeeMembers });
+  });
+
+  app.post("/api/admin/committee", requireAdmin, async (req, res) => {
+    const { committeeType, category, roleTitle, name, batchYear, description, specialTag, displayOrder } = req.body;
+    if (!name || !roleTitle) {
+      res.status(400).json({ error: "Name and role title are required." });
+      return;
+    }
+
+    const newMember: CommitteeMember = {
+      id: "cm_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+      committeeType: committeeType || 'executive',
+      category: category || 'officer_leadership',
+      roleTitle: String(roleTitle).trim(),
+      name: String(name).trim(),
+      batchYear: batchYear ? String(batchYear).trim() : '',
+      description: description ? String(description).trim() : '',
+      displayOrder: displayOrder !== undefined ? Number(displayOrder) : committeeMembers.length + 1,
+      specialTag: specialTag ? String(specialTag).trim() : ''
+    };
+
+    deletedCommitteeNames.delete(newMember.name);
+    deletedCommitteeIds.delete(newMember.id);
+
+    committeeMembers.push(newMember);
+
+    await safeSupabaseOperation(() => supabase.from("committee_members").upsert({
+      id: newMember.id,
+      committee_type: newMember.committeeType,
+      category: newMember.category,
+      role_title: newMember.roleTitle,
+      name: newMember.name,
+      batch_year: newMember.batchYear,
+      description: newMember.description,
+      display_order: newMember.displayOrder,
+      special_tag: newMember.specialTag
+    }), "Admin Add Committee Member");
+
+    res.status(201).json({ success: true, member: newMember });
+  });
+
+  app.put("/api/admin/committee/:id", requireAdmin, async (req, res) => {
+    const { id } = req.params;
+    const member = committeeMembers.find(m => String(m.id) === String(id));
+    if (!member) {
+      res.status(404).json({ error: "Committee member not found." });
+      return;
+    }
+
+    const { committeeType, category, roleTitle, name, batchYear, description, specialTag, displayOrder } = req.body;
+    if (committeeType !== undefined) member.committeeType = committeeType;
+    if (category !== undefined) member.category = category;
+    if (roleTitle !== undefined) member.roleTitle = String(roleTitle).trim();
+    if (name !== undefined) member.name = String(name).trim();
+    if (batchYear !== undefined) member.batchYear = String(batchYear).trim();
+    if (description !== undefined) member.description = String(description).trim();
+    if (specialTag !== undefined) member.specialTag = String(specialTag).trim();
+    if (displayOrder !== undefined) member.displayOrder = Number(displayOrder);
+
+    deletedCommitteeNames.delete(member.name);
+    deletedCommitteeIds.delete(member.id);
+
+    await safeSupabaseOperation(() => supabase.from("committee_members").upsert({
+      id: member.id,
+      committee_type: member.committeeType,
+      category: member.category,
+      role_title: member.roleTitle,
+      name: member.name,
+      batch_year: member.batchYear,
+      description: member.description,
+      display_order: member.displayOrder,
+      special_tag: member.specialTag
+    }), "Admin Update Committee Member");
+
+    res.json({ success: true, member });
+  });
+
+  app.delete("/api/admin/committee/clear/all", requireAdmin, async (req, res) => {
+    committeeMembers.forEach(m => {
+      deletedCommitteeIds.add(String(m.id));
+      if (m.name) deletedCommitteeNames.add(m.name);
+    });
+    committeeMembers.length = 0;
+
+    await safeSupabaseOperation(async () => {
+      await supabase.from("committee_members").delete().neq("id", "___not_matching___");
+    }, "Admin Clear All Committee Members");
+
+    res.json({ success: true, message: "All board members cleared." });
+  });
+
+  app.delete("/api/admin/committee/:id", requireAdmin, async (req, res) => {
+    const { id } = req.params;
+    const targetIdStr = String(id);
+    const index = committeeMembers.findIndex(m => String(m.id) === targetIdStr);
+    
+    let deletedMember: CommitteeMember | null = null;
+    if (index !== -1) {
+      deletedMember = committeeMembers[index];
+      committeeMembers.splice(index, 1);
+    }
+
+    deletedCommitteeIds.add(targetIdStr);
+    if (deletedMember) {
+      deletedCommitteeIds.add(String(deletedMember.id));
+      if (deletedMember.name) deletedCommitteeNames.add(deletedMember.name);
+    }
+
+    const numMatch = targetIdStr.match(/\d+/);
+    const numericId = numMatch ? parseInt(numMatch[0], 10) : null;
+
+    await safeSupabaseOperation(async () => {
+      await supabase.from("committee_members").delete().eq("id", targetIdStr);
+      if (deletedMember?.id) {
+        await supabase.from("committee_members").delete().eq("id", deletedMember.id);
+      }
+      if (numericId !== null && !isNaN(numericId)) {
+        await supabase.from("committee_members").delete().eq("id", numericId);
+      }
+      if (deletedMember?.name) {
+        await supabase.from("committee_members").delete().eq("name", deletedMember.name);
+      }
+    }, "Admin Delete Committee Member");
+
+    res.json({ success: true, message: "Committee member deleted." });
   });
 
   // Serve static assets from public directory

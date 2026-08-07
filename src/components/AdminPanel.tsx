@@ -28,7 +28,11 @@ import {
   RefreshCw,
   UserPlus,
   ShieldAlert,
-  ArrowRight
+  ArrowRight,
+  Shield,
+  Award,
+  Code,
+  Copy
 } from 'lucide-react';
 import { 
   UserProfile, 
@@ -39,7 +43,8 @@ import {
   GalleryPhoto, 
   MembershipPlan, 
   RenewalSubmission, 
-  AlumniDirectoryEntry 
+  AlumniDirectoryEntry,
+  CommitteeMember
 } from '../types';
 import { parseMediaUrl } from '../utils/media';
 
@@ -53,7 +58,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   // Check RBAC
   const isAdmin = currentUser.role === 'admin' || currentUser.email.toLowerCase().includes('admin');
 
-  const [activeSubTab, setActiveSubTab] = useState<'notices' | 'announcements' | 'gallery' | 'plans' | 'directory' | 'approvals'>('notices');
+  const [activeSubTab, setActiveSubTab] = useState<'notices' | 'announcements' | 'gallery' | 'plans' | 'directory' | 'approvals' | 'executive'>('notices');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -65,6 +70,23 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [directory, setDirectory] = useState<UserProfile[]>([]);
   const [renewals, setRenewals] = useState<RenewalSubmission[]>([]);
+  const [committeeMembers, setCommitteeMembers] = useState<CommitteeMember[]>([]);
+
+  // 6. Executive Board & Advisory Form State
+  const [committeeModalOpen, setCommitteeModalOpen] = useState(false);
+  const [sqlSchemaModalOpen, setSqlSchemaModalOpen] = useState(false);
+  const [editingCommitteeId, setEditingCommitteeId] = useState<string | null>(null);
+  const [commType, setCommType] = useState<'executive' | 'advisory'>('executive');
+  const [commCategory, setCommCategory] = useState<'officer_leadership' | 'officer_portfolio' | 'executive_member' | 'co_opt_member' | 'advisory_member'>('officer_leadership');
+  const [commRoleTitle, setCommRoleTitle] = useState('');
+  const [commName, setCommName] = useState('');
+  const [commBatchYear, setCommBatchYear] = useState('');
+  const [commDescription, setCommDescription] = useState('');
+  const [commSpecialTag, setCommSpecialTag] = useState('');
+  const [commDisplayOrder, setCommDisplayOrder] = useState<number>(0);
+  const [commSearchQuery, setCommSearchQuery] = useState('');
+  const [commFilterType, setCommFilterType] = useState<'all' | 'executive' | 'advisory'>('all');
+
 
   // 1. Notice Board Form State
   const [noticeModalOpen, setNoticeModalOpen] = useState(false);
@@ -125,13 +147,14 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   const fetchAllAdminData = async () => {
     setLoading(true);
     try {
-      const [noticesRes, announceRes, galleryRes, plansRes, directoryRes, renewalsRes] = await Promise.all([
+      const [noticesRes, announceRes, galleryRes, plansRes, directoryRes, renewalsRes, committeeRes] = await Promise.all([
         fetch('/api/admin/notices', { headers: { 'x-admin-role': 'admin' } }),
         fetch('/api/admin/announcements', { headers: { 'x-admin-role': 'admin' } }),
         fetch('/api/admin/gallery', { headers: { 'x-admin-role': 'admin' } }),
         fetch('/api/admin/membership/plans', { headers: { 'x-admin-role': 'admin' } }),
         fetch('/api/admin/alumni/directory', { headers: { 'x-admin-role': 'admin' } }),
-        fetch('/api/admin/renewals', { headers: { 'x-admin-role': 'admin' } })
+        fetch('/api/admin/renewals', { headers: { 'x-admin-role': 'admin' } }),
+        fetch('/api/admin/committee', { headers: { 'x-admin-role': 'admin' } })
       ]);
 
       if (noticesRes.ok) setNotices((await noticesRes.json()).notices || []);
@@ -140,6 +163,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
       if (plansRes.ok) setPlans((await plansRes.json()).plans || []);
       if (directoryRes.ok) setDirectory((await directoryRes.json()).directory || []);
       if (renewalsRes.ok) setRenewals((await renewalsRes.json()).renewals || []);
+      if (committeeRes.ok) setCommitteeMembers((await committeeRes.json()).committeeMembers || []);
     } catch (err) {
       console.error('Failed to load admin panel data:', err);
       setError('Connection error while loading admin records.');
@@ -147,6 +171,133 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
       setLoading(false);
     }
   };
+
+  // Helper functions for Committee Member CRUD
+  const resetCommitteeForm = () => {
+    setEditingCommitteeId(null);
+    setCommType('executive');
+    setCommCategory('officer_leadership');
+    setCommRoleTitle('');
+    setCommName('');
+    setCommBatchYear('');
+    setCommDescription('');
+    setCommSpecialTag('');
+    setCommDisplayOrder(committeeMembers.length + 1);
+  };
+
+  const openEditCommitteeModal = (member: CommitteeMember) => {
+    setEditingCommitteeId(member.id);
+    setCommType(member.committeeType);
+    setCommCategory(member.category);
+    setCommRoleTitle(member.roleTitle);
+    setCommName(member.name);
+    setCommBatchYear(member.batchYear || '');
+    setCommDescription(member.description || '');
+    setCommSpecialTag(member.specialTag || '');
+    setCommDisplayOrder(member.displayOrder || 0);
+    setCommitteeModalOpen(true);
+  };
+
+  const handleSaveCommittee = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!commName || !commRoleTitle) {
+      setError('Name and Role Title are required.');
+      return;
+    }
+
+    try {
+      const payload = {
+        committeeType: commType,
+        category: commCategory,
+        roleTitle: commRoleTitle,
+        name: commName,
+        batchYear: commBatchYear,
+        description: commDescription,
+        specialTag: commSpecialTag,
+        displayOrder: commDisplayOrder
+      };
+
+      let res;
+      if (editingCommitteeId) {
+        res = await fetch(`/api/admin/committee/${editingCommitteeId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-admin-role': 'admin' },
+          body: JSON.stringify(payload)
+        });
+      } else {
+        res = await fetch('/api/admin/committee', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-admin-role': 'admin' },
+          body: JSON.stringify(payload)
+        });
+      }
+
+      if (res.ok) {
+        showSuccess(editingCommitteeId ? 'Committee member updated!' : 'Committee member added!');
+        setCommitteeModalOpen(false);
+        resetCommitteeForm();
+        fetchAllAdminData();
+      } else {
+        const data = await res.json();
+        setError(data.error || 'Failed to save committee member.');
+      }
+    } catch (err) {
+      console.error('Error saving committee member:', err);
+      setError('Server error while saving committee member.');
+    }
+  };
+
+  const handleDeleteCommittee = async (id: string) => {
+    if (!id) {
+      setError('Cannot delete member: Invalid ID.');
+      return;
+    }
+
+    // Optimistic UI removal
+    setCommitteeMembers(prev => prev.filter(m => String(m.id) !== String(id)));
+
+    try {
+      const res = await fetch(`/api/admin/committee/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { 'x-admin-role': 'admin' }
+      });
+      if (res.ok) {
+        showSuccess('Committee member deleted.');
+        fetchAllAdminData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to delete committee member.');
+        fetchAllAdminData();
+      }
+    } catch (err) {
+      console.error('Error deleting committee member:', err);
+      setError('Server error deleting committee member.');
+      fetchAllAdminData();
+    }
+  };
+
+  const handleClearAllCommittee = async () => {
+    setCommitteeMembers([]);
+    try {
+      const res = await fetch('/api/admin/committee/clear/all', {
+        method: 'DELETE',
+        headers: { 'x-admin-role': 'admin' }
+      });
+      if (res.ok) {
+        showSuccess('All board members cleared.');
+        fetchAllAdminData();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || 'Failed to clear committee members.');
+        fetchAllAdminData();
+      }
+    } catch (err) {
+      console.error('Error clearing committee members:', err);
+      setError('Server error clearing committee members.');
+      fetchAllAdminData();
+    }
+  };
+
 
   useEffect(() => {
     if (isAdmin) {
@@ -683,6 +834,12 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
           <span className="text-2xl font-black font-serif text-[#0D5230] block mt-0.5">{photos.length}</span>
           <span className="text-[9px] text-slate-500 mt-1 block">Photos & Videos</span>
         </div>
+
+        <div className="bg-white border-2 border-[#0D5230] p-4 shadow-[3px_3px_0px_0px_rgba(13,82,48,0.15)] rounded">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-slate-500 block">Executive Board</span>
+          <span className="text-2xl font-black font-serif text-[#0D5230] block mt-0.5">{committeeMembers.length}</span>
+          <span className="text-[9px] text-slate-500 mt-1 block">Committee Members</span>
+        </div>
       </div>
 
       {/* Admin Module Navigation Tabs */}
@@ -693,7 +850,8 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
           { id: 'gallery', label: '3. Media Gallery', icon: Image, count: photos.length },
           { id: 'plans', label: '4. Membership Plans', icon: CreditCard, count: plans.length },
           { id: 'directory', label: '5. Alumni Directory', icon: Users, count: directory.length },
-          { id: 'approvals', label: '6. Payment Approvals', icon: FolderCheck, count: pendingRenewalsCount, alert: pendingRenewalsCount > 0 }
+          { id: 'approvals', label: '6. Payment Approvals', icon: FolderCheck, count: pendingRenewalsCount, alert: pendingRenewalsCount > 0 },
+          { id: 'executive', label: '7. Executive Board', icon: Shield, count: committeeMembers.length }
         ].map(tab => {
           const Icon = tab.icon;
           const isActive = activeSubTab === tab.id;
@@ -1063,19 +1221,9 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
         <div className="bg-white border-2 border-[#0D5230] p-6 shadow-[4px_4px_0px_0px_rgba(13,82,48,0.15)] rounded-b-lg space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
             <div>
-              <h2 className="text-xl font-black font-serif italic text-[#0D5230]">Alumni Directory Management</h2>
-              <p className="text-xs text-slate-600 font-serif">Create, edit, and delete alumni profile cards rendered across the public directory.</p>
+              <h2 className="text-xl font-black font-serif italic text-[#0D5230]">Registered Users & Admin Management</h2>
+              <p className="text-xs text-slate-600 font-serif">View, edit role/membership, and manage registered users directly fetched from Supabase.</p>
             </div>
-            <button
-              onClick={() => {
-                resetAlumniForm();
-                setAlumniModalOpen(true);
-              }}
-              className="px-4 py-2 bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 rounded cursor-pointer transition-all shadow-sm"
-            >
-              <UserPlus className="h-4 w-4" />
-              <span>Add Alumni Record</span>
-            </button>
           </div>
 
           {/* Directory Search Filter */}
@@ -1250,6 +1398,164 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODULE 7: EXECUTIVE BOARD & ADVISORY COMMITTEE MANAGER */}
+      {/* ========================================================================= */}
+      {activeSubTab === 'executive' && (
+        <div className="bg-white border-2 border-[#0D5230] p-6 shadow-[4px_4px_0px_0px_rgba(13,82,48,0.15)] rounded-b-lg space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
+            <div>
+              <h2 className="text-xl font-black font-serif italic text-[#0D5230] flex items-center gap-2">
+                <Shield className="h-6 w-6" />
+                <span>Executive Board & Advisory Committee Management</span>
+              </h2>
+              <p className="text-xs text-slate-600 font-serif">
+                Create, edit, and delete executive committee officers, portfolio leads, members, and advisory trustees.
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {committeeMembers.length > 0 && (
+                <button
+                  onClick={handleClearAllCommittee}
+                  className="bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs uppercase tracking-wider px-3.5 py-2.5 flex items-center gap-1.5 rounded border border-red-300 cursor-pointer transition-all active:scale-95 shrink-0"
+                  title="Clear all board members"
+                >
+                  <Trash2 className="h-4 w-4 text-red-600" />
+                  <span>Clear All ({committeeMembers.length})</span>
+                </button>
+              )}
+
+              <button
+                onClick={() => setSqlSchemaModalOpen(true)}
+                className="bg-emerald-100 hover:bg-emerald-200 text-[#0D5230] font-bold text-xs uppercase tracking-wider px-3.5 py-2.5 flex items-center gap-1.5 rounded border border-[#0D5230]/30 cursor-pointer transition-all active:scale-95 shrink-0"
+                title="Get Supabase Table SQL Schema"
+              >
+                <Code className="h-4 w-4" />
+                <span>Supabase Schema SQL</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  resetCommitteeForm();
+                  setCommitteeModalOpen(true);
+                }}
+                className="bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold text-xs uppercase tracking-wider px-4 py-2.5 flex items-center gap-2 rounded shadow-sm cursor-pointer transition-all active:scale-95 shrink-0"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Board Member</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Search & Filter bar */}
+          <div className="flex flex-col sm:flex-row gap-3 items-center justify-between bg-[#F4F9F6] p-3 border border-[#0D5230]/20 rounded">
+            <div className="relative w-full sm:w-72">
+              <Search className="h-4 w-4 absolute left-3 top-2.5 text-slate-400" />
+              <input
+                type="text"
+                placeholder="Search member or role..."
+                value={commSearchQuery}
+                onChange={e => setCommSearchQuery(e.target.value)}
+                className="w-full bg-white border border-slate-300 pl-9 pr-3 py-1.5 text-xs rounded font-serif"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <Filter className="h-4 w-4 text-[#0D5230]" />
+              <span className="text-xs font-bold text-slate-700 font-sans">Type:</span>
+              <select
+                value={commFilterType}
+                onChange={e => setCommFilterType(e.target.value as any)}
+                className="bg-white border border-slate-300 text-xs py-1.5 px-3 rounded font-sans font-bold"
+              >
+                <option value="all">All Committees ({committeeMembers.length})</option>
+                <option value="executive">Executive Committee ({committeeMembers.filter(m => m.committeeType === 'executive').length})</option>
+                <option value="advisory">Advisory Committee ({committeeMembers.filter(m => m.committeeType === 'advisory').length})</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Members Table */}
+          {committeeMembers.length === 0 ? (
+            <div className="p-8 text-center text-slate-500 font-serif text-sm border-2 border-dashed border-slate-200 rounded">
+              No committee members found. Click "Add Board Member" to create one.
+            </div>
+          ) : (
+            <div className="overflow-x-auto border border-slate-200 rounded">
+              <table className="w-full text-left text-xs font-sans">
+                <thead className="bg-[#0D5230] text-white uppercase text-[10px] tracking-wider font-extrabold">
+                  <tr>
+                    <th className="p-3">Order</th>
+                    <th className="p-3">Committee</th>
+                    <th className="p-3">Category</th>
+                    <th className="p-3">Position / Role Title</th>
+                    <th className="p-3">Member Name</th>
+                    <th className="p-3">Batch / Class</th>
+                    <th className="p-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {committeeMembers
+                    .filter(m => {
+                      if (commFilterType !== 'all' && m.committeeType !== commFilterType) return false;
+                      if (commSearchQuery) {
+                        const q = commSearchQuery.toLowerCase();
+                        return m.name.toLowerCase().includes(q) || m.roleTitle.toLowerCase().includes(q);
+                      }
+                      return true;
+                    })
+                    .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
+                    .map((m, idx) => (
+                      <tr key={m.id || idx} className="hover:bg-slate-50 transition-colors">
+                        <td className="p-3 font-mono font-bold text-slate-500">{m.displayOrder || idx + 1}</td>
+                        <td className="p-3">
+                          <span className={`px-2 py-0.5 text-[9px] font-black uppercase rounded ${
+                            m.committeeType === 'executive' 
+                              ? 'bg-emerald-100 text-emerald-900 border border-emerald-300' 
+                              : 'bg-amber-100 text-amber-900 border border-amber-300'
+                          }`}>
+                            {m.committeeType}
+                          </span>
+                        </td>
+                        <td className="p-3 text-slate-600 font-medium">
+                          {m.category === 'officer_leadership' && 'Core Leadership'}
+                          {m.category === 'officer_portfolio' && 'Portfolio Lead'}
+                          {m.category === 'executive_member' && 'Exec Member'}
+                          {m.category === 'co_opt_member' && 'Co-Opted Member'}
+                          {m.category === 'advisory_member' && 'Advisory Trustee'}
+                        </td>
+                        <td className="p-3 font-serif font-black text-[#0D5230]">{m.roleTitle}</td>
+                        <td className="p-3 font-serif font-bold text-slate-900">{m.name}</td>
+                        <td className="p-3 font-mono font-bold text-slate-600">
+                          {m.batchYear ? `Class ${m.batchYear}` : '-'}
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              onClick={() => openEditCommitteeModal(m)}
+                              className="p-1.5 text-blue-700 hover:bg-blue-50 rounded cursor-pointer transition-colors"
+                              title="Edit"
+                            >
+                              <Edit3 className="h-4 w-4" />
+                            </button>
+                            <button
+                              onClick={() => handleDeleteCommittee(m.id)}
+                              className="p-1.5 text-red-700 hover:bg-red-50 rounded cursor-pointer transition-colors"
+                              title="Delete"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -1731,6 +2037,245 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
                   Save Alumni Profile
                 </button>
               </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 6. Executive / Advisory Board Modal */}
+      <AnimatePresence>
+        {committeeModalOpen && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white border-2 border-[#0D5230] shadow-xl max-w-lg w-full p-6 text-left rounded space-y-4 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between border-b pb-3">
+                <h3 className="font-serif font-black text-lg text-[#0D5230] flex items-center gap-2">
+                  <Shield className="h-5 w-5" />
+                  <span>{editingCommitteeId ? 'Edit Board Member' : 'Add Board Member'}</span>
+                </h3>
+                <button onClick={() => setCommitteeModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveCommittee} className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Committee Type</label>
+                    <select
+                      value={commType}
+                      onChange={e => {
+                        const val = e.target.value as 'executive' | 'advisory';
+                        setCommType(val);
+                        if (val === 'advisory') setCommCategory('advisory_member');
+                        else setCommCategory('officer_leadership');
+                      }}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded font-bold text-slate-800"
+                    >
+                      <option value="executive">Executive Committee</option>
+                      <option value="advisory">Advisory Committee</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Category</label>
+                    <select
+                      value={commCategory}
+                      onChange={e => setCommCategory(e.target.value as any)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded font-bold text-slate-800"
+                    >
+                      {commType === 'executive' ? (
+                        <>
+                          <option value="officer_leadership">Core Leadership (President, Mentor, Convenor, Gen Sec)</option>
+                          <option value="officer_portfolio">Office Bearers & Portfolio Leads (VP, AGS, Treasurer)</option>
+                          <option value="executive_member">Executive Committee Member</option>
+                          <option value="co_opt_member">Co-Opted Board Member</option>
+                        </>
+                      ) : (
+                        <option value="advisory_member">Advisory Trustee / Member</option>
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Position / Role Title *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. President, General Secretary, Senior Vice President"
+                      value={commRoleTitle}
+                      onChange={e => setCommRoleTitle(e.target.value)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Full Name *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Dr. Swagata Basak"
+                      value={commName}
+                      onChange={e => setCommName(e.target.value)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded font-bold"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Batch / Class</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. '85 or Headmistress"
+                      value={commBatchYear}
+                      onChange={e => setCommBatchYear(e.target.value)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Display Order</label>
+                    <input
+                      type="number"
+                      value={commDisplayOrder}
+                      onChange={e => setCommDisplayOrder(parseInt(e.target.value) || 0)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Tag (Optional)</label>
+                    <select
+                      value={commSpecialTag}
+                      onChange={e => setCommSpecialTag(e.target.value)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                    >
+                      <option value="">None</option>
+                      <option value="sports">Sports</option>
+                      <option value="cultural">Cultural</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Description / Subtitle (Optional)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g., Headmistress, Ex-student 1986..."
+                    value={commDescription}
+                    onChange={e => setCommDescription(e.target.value)}
+                    className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-[#0D5230] text-white py-3 font-bold text-xs uppercase tracking-wider rounded cursor-pointer hover:bg-[#0A4025] transition-all"
+                >
+                  Save Board Member
+                </button>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* 7. Supabase SQL Schema Modal */}
+      <AnimatePresence>
+        {sqlSchemaModalOpen && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="bg-white border-2 border-[#0D5230] shadow-2xl max-w-2xl w-full p-6 text-left rounded space-y-4 max-h-[90vh] overflow-y-auto"
+            >
+              <div className="flex items-center justify-between border-b pb-3">
+                <h3 className="font-serif font-black text-lg text-[#0D5230] flex items-center gap-2">
+                  <Code className="h-5 w-5 text-[#0D5230]" />
+                  <span>Supabase Table Schema for Executive & Advisory Board</span>
+                </h3>
+                <button onClick={() => setSqlSchemaModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-600 font-serif leading-relaxed">
+                Run this SQL command in your <strong>Supabase SQL Editor</strong> to create the <code>committee_members</code> table for persistent cloud storage:
+              </p>
+
+              <div className="bg-slate-900 text-emerald-400 p-4 rounded font-mono text-xs overflow-x-auto relative group">
+                <pre>{`-- Supabase SQL Schema for Committee Members Table
+CREATE TABLE IF NOT EXISTS public.committee_members (
+  id TEXT PRIMARY KEY,
+  committee_type TEXT NOT NULL, -- 'executive' or 'advisory'
+  category TEXT NOT NULL,       -- 'officer_leadership', 'officer_portfolio', 'executive_member', 'co_opt_member', 'advisory_member'
+  role_title TEXT NOT NULL,
+  name TEXT NOT NULL,
+  batch_year TEXT DEFAULT '',
+  description TEXT DEFAULT '',
+  display_order INT DEFAULT 0,
+  special_tag TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Enable RLS (Row Level Security) if needed
+ALTER TABLE public.committee_members ENABLE ROW LEVEL SECURITY;
+
+-- Allow public read access to executive board
+CREATE POLICY "Public Read Access" 
+ON public.committee_members FOR SELECT 
+USING (true);
+
+-- Allow full access for all operations
+CREATE POLICY "Allow All Operations" 
+ON public.committee_members FOR ALL 
+USING (true);`}</pre>
+                <button
+                  onClick={() => {
+                    const sqlText = `-- Supabase SQL Schema for Committee Members Table
+CREATE TABLE IF NOT EXISTS public.committee_members (
+  id TEXT PRIMARY KEY,
+  committee_type TEXT NOT NULL,
+  category TEXT NOT NULL,
+  role_title TEXT NOT NULL,
+  name TEXT NOT NULL,
+  batch_year TEXT DEFAULT '',
+  description TEXT DEFAULT '',
+  display_order INT DEFAULT 0,
+  special_tag TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE public.committee_members ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Public Read Access" ON public.committee_members FOR SELECT USING (true);
+CREATE POLICY "Allow All Operations" ON public.committee_members FOR ALL USING (true);`;
+                    navigator.clipboard.writeText(sqlText);
+                    showSuccess("SQL Schema copied to clipboard!");
+                  }}
+                  className="absolute top-3 right-3 bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase px-2.5 py-1 rounded flex items-center gap-1 cursor-pointer transition-all"
+                >
+                  <Copy className="h-3 w-3" />
+                  <span>Copy SQL</span>
+                </button>
+              </div>
+
+              <div className="flex justify-end pt-2">
+                <button
+                  onClick={() => setSqlSchemaModalOpen(false)}
+                  className="bg-[#0D5230] text-white px-5 py-2 font-bold text-xs uppercase rounded cursor-pointer hover:bg-[#0A4025]"
+                >
+                  Close
+                </button>
+              </div>
             </motion.div>
           </div>
         )}

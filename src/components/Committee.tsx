@@ -1,138 +1,43 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
-import { Shield, Award, Star, Users, UserCheck, GraduationCap, Calendar, Compass, BookOpen, Trophy, Palette } from 'lucide-react';
+import { Shield, Award, Star, Users, UserCheck, GraduationCap, Calendar, Compass, BookOpen, Trophy, Palette, RefreshCw } from 'lucide-react';
+import { CommitteeMember } from '../types';
 
 export default function Committee() {
-  const executiveCommittee = {
-    term: "2026-2027",
-    officers: [
-      {
-        role: "President",
-        name: "Dr. Swagata Basak",
-        batch: "Headmistress",
-        desc: "Leading with vision, managing current institutional sync.",
-        level: "leadership"
-      },
-      {
-        role: "Mentor",
-        name: "Dr. Sudipta Bandopadhyay",
-        batch: "'86",
-        desc: "Senior guide steering structural alumni strategies.",
-        level: "leadership"
-      },
-      {
-        role: "Convenor",
-        name: "Mr. Sanjit Roy",
-        batch: "'85",
-        desc: "Organizing and coordinating broad multi-committee dialogues.",
-        level: "leadership"
-      },
-      {
-        role: "Working President",
-        name: "Dr. Biswapati Mukherjee",
-        batch: "'79",
-        desc: "Driving operational oversight and executive actions.",
-        level: "leadership"
-      },
-      {
-        role: "General Secretary",
-        name: "Mr. Partha Sarathi Saha",
-        batch: "'95",
-        desc: "Administrative backbone managing all regular assemblies.",
-        level: "leadership"
-      },
-      {
-        role: "Senior Vice Presidents",
-        items: [
-          { name: "Mr. Seemanta Roy", batch: "'08" },
-          { name: "Mr. Subhajit Kundu", batch: "'11" }
-        ],
-        level: "senior"
-      },
-      {
-        role: "Vice President",
-        items: [
-          { name: "Mr. Arup Bhowal", batch: "'95" }
-        ],
-        level: "senior"
-      },
-      {
-        role: "Asst. General Secretary",
-        items: [
-          { name: "Mr. Somsekhar Bose", batch: "'95" },
-          { name: "Mr. Ayanabho Banerjee", batch: "'99" }
-        ],
-        level: "officer"
-      },
-      {
-        role: "Treasurer",
-        items: [
-          { name: "Dr. Rajarshi Saha", batch: "'96" }
-        ],
-        level: "officer"
-      },
-      {
-        role: "Asst. Treasurer & Office Secretary",
-        items: [
-          { name: "Mr. Nabhonil Dey", batch: "'20" }
-        ],
-        level: "officer"
-      },
-      {
-        role: "Senior Secretary (Maintenance)",
-        items: [
-          { name: "Mr. Gourab Paul", batch: "'17" }
-        ],
-        level: "officer"
-      },
-      {
-        role: "Asst. Secretary",
-        items: [
-          { name: "Mr. Sayan Sadhukhan", batch: "'21" }
-        ],
-        level: "officer"
+  const [members, setMembers] = useState<CommitteeMember[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const fetchCommittee = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch('/api/committee');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.committeeMembers && Array.isArray(data.committeeMembers)) {
+          setMembers(data.committeeMembers);
+        }
       }
-    ],
-    members: [
-      { name: "Mr. Himadri Bhattacharya", batch: "'87" },
-      { name: "Mr. Soumyadeep Dey", batch: "'15" },
-      { name: "Mr. Dipankar Chatterjee", batch: "'86" }
-    ],
-    coOptMembers: [
-      { name: "Mr. Deb Bhattacharjee" },
-      { name: "Mr. Arunava Chatterjee" },
-      { name: "Mr. Joyjit Goswami" },
-      { name: "Mr. Suman Roy" },
-      { name: "Mr. Subhajit Bhattacharya" },
-      { name: "Mr. Soumadip Sen" },
-      { name: "Mr. Suman Roy" }
-    ]
+    } catch (err) {
+      console.error('Failed to load committee members:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const advisoryCommittee = {
-    term: "2025-2027",
-    members: [
-      { name: "Mr. Pradip Kumar Sil" },
-      { name: "Mr. Santanu Sahu" },
-      { name: "Mr. Goutam Kumar Nag" },
-      { name: "Mr. Kunal Kumar Ghosh" },
-      { name: "Mr. Aniruddha Roy" },
-      { name: "Dr. Rajarshi Ghosh" },
-      { name: "Mr. Sanjib Kundu" },
-      { name: "Mr. Sukumar Sen" },
-      { name: "Dr. Asok Ray" },
-      { name: "Dr. Trinanjan Sarangi" },
-      { name: "Dr. Swapnanil Bose" },
-      { name: "Mr. Joydeep Sanyal" },
-      { name: "Mr. Prasanta Saha" },
-      { name: "Mr. Subrata Chakraborty" },
-      { name: "Mr. Sayantan Roy", role: "Sports Advisory", special: "sports" },
-      { name: "Mr. Arkoprabho Roy" },
-      { name: "Mr. Amitabha Gupta" },
-      { name: "Mr. Siddhartha Dutta" },
-      { name: "Mr. Sayanu Chandra", role: "Cultural Advisory", special: "cultural" }
-    ]
-  };
+  useEffect(() => {
+    fetchCommittee();
+  }, []);
+
+  // Group dynamic members
+  const dynamicExecLeadership = members.filter(m => m.committeeType === 'executive' && m.category === 'officer_leadership');
+  const dynamicExecPortfolios = members.filter(m => m.committeeType === 'executive' && m.category === 'officer_portfolio');
+  const dynamicExecMembers = members.filter(m => m.committeeType === 'executive' && m.category === 'executive_member');
+  const dynamicCoOpt = members.filter(m => m.committeeType === 'executive' && m.category === 'co_opt_member');
+  const dynamicAdvisory = members.filter(m => m.committeeType === 'advisory');
+
+  const executiveTerm = "2026-2027";
+  const advisoryTerm = "2025-2027";
+
 
   return (
     <div className="space-y-10" id="committee-page-container">
@@ -172,7 +77,7 @@ export default function Committee() {
               <Shield className="h-6 w-6" />
               <span>Executive Committee</span>
               <span className="text-amber-600 font-sans font-bold text-sm bg-amber-100 border border-amber-200 px-2.5 py-0.5 uppercase tracking-wide">
-                {executiveCommittee.term}
+                {executiveTerm}
               </span>
             </h3>
             <p className="text-slate-500 text-xs font-sans italic">
@@ -180,71 +85,93 @@ export default function Committee() {
             </p>
           </div>
 
+          {/* Empty state notice */}
+          {members.length === 0 && !loading && (
+            <div className="bg-white border-2 border-dashed border-[#0D5230]/30 p-8 text-center rounded space-y-2 my-4">
+              <Shield className="h-10 w-10 text-[#0D5230]/40 mx-auto" />
+              <h4 className="font-serif font-black text-[#0D5230] text-base">Executive Board & Advisory Committee</h4>
+              <p className="text-xs text-slate-500 font-sans max-w-md mx-auto">
+                No board members listed yet. Executive board officers and advisory trustees will appear here once published by the administration from the Admin Panel.
+              </p>
+            </div>
+          )}
+
           {/* Core Leadership Cards (President, Mentor, Convenor, Working President, Gen Sec) */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {executiveCommittee.officers
-              .filter(o => o.level === 'leadership')
-              .map((leader, idx) => (
-                <div 
-                  key={idx}
-                  className="bg-white border-2 border-[#0D5230]/40 p-5 rounded-none shadow-sm hover:border-[#0D5230] hover:shadow-[3px_3px_0px_0px_rgba(13,82,48,0.15)] transition-all flex flex-col justify-between relative overflow-hidden group"
-                >
-                  <div className="absolute top-0 right-0 h-16 w-16 bg-[#0D5230]/5 rounded-bl-full flex items-start justify-end p-2.5">
-                    <Award className="h-4 w-4 text-[#0D5230]" />
-                  </div>
-
-                  <div className="space-y-2">
-                    <span className="text-[9px] uppercase tracking-wider bg-[#0D5230]/10 text-[#0D5230] px-2 py-0.5 font-sans font-black inline-block rounded-none">
-                      {leader.role}
-                    </span>
-                    <h4 className="font-serif font-black text-[#1A1A1A] text-base group-hover:text-[#0D5230] transition-colors">
-                      {leader.name}
-                    </h4>
-                    {leader.batch && (
-                      <span className="text-xs text-slate-500 font-sans font-bold block">
-                        {leader.batch === 'Headmistress' ? '🏫 Headmistress' : `🎓 Batch of 19${leader.batch.replace("'", "")}`}
-                      </span>
-                    )}
-                    <p className="text-[11px] text-slate-500 font-sans leading-relaxed pt-1 border-t border-dashed border-slate-100">
-                      {leader.desc}
-                    </p>
-                  </div>
+            {dynamicExecLeadership.map((leader, idx) => (
+              <div 
+                key={leader.id || idx}
+                className="bg-white border-2 border-[#0D5230]/40 p-5 rounded-none shadow-sm hover:border-[#0D5230] hover:shadow-[3px_3px_0px_0px_rgba(13,82,48,0.15)] transition-all flex flex-col justify-between relative overflow-hidden group"
+              >
+                <div className="absolute top-0 right-0 h-16 w-16 bg-[#0D5230]/5 rounded-bl-full flex items-start justify-end p-2.5">
+                  <Award className="h-4 w-4 text-[#0D5230]" />
                 </div>
-              ))}
+
+                <div className="space-y-2">
+                  <span className="text-[9px] uppercase tracking-wider bg-[#0D5230]/10 text-[#0D5230] px-2 py-0.5 font-sans font-black inline-block rounded-none">
+                    {leader.roleTitle}
+                  </span>
+                  <h4 className="font-serif font-black text-[#1A1A1A] text-base group-hover:text-[#0D5230] transition-colors">
+                    {leader.name}
+                  </h4>
+                  {leader.batchYear && (
+                    <span className="text-xs text-slate-500 font-sans font-bold block">
+                      {leader.batchYear === 'Headmistress' ? '🏫 Headmistress' : `🎓 Batch: ${leader.batchYear}`}
+                    </span>
+                  )}
+                  {leader.description && (
+                    <p className="text-[11px] text-slate-500 font-sans leading-relaxed pt-1 border-t border-dashed border-slate-100">
+                      {leader.description}
+                    </p>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
 
           {/* Section: Secondary Portfolios (SVP, VP, AGS, Treasurer, Maintainance, Office Sec, Asst Sec) */}
-          <div className="bg-slate-50 p-6 border-2 border-dashed border-[#0D5230]/20 space-y-6">
-            <h4 className="text-xs font-sans font-black uppercase text-[#0D5230] tracking-wider border-b border-[#0D5230]/15 pb-2 flex items-center gap-1.5">
-              <Users className="h-4 w-4" />
-              <span>Office Bearers & Portfolio Leads</span>
-            </h4>
+          {dynamicExecPortfolios.length > 0 && (
+            <div className="bg-slate-50 p-6 border-2 border-dashed border-[#0D5230]/20 space-y-6">
+              <h4 className="text-xs font-sans font-black uppercase text-[#0D5230] tracking-wider border-b border-[#0D5230]/15 pb-2 flex items-center gap-1.5">
+                <Users className="h-4 w-4" />
+                <span>Office Bearers & Portfolio Leads</span>
+              </h4>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {executiveCommittee.officers
-                .filter(o => o.level !== 'leadership')
-                .map((portfolio, idx) => (
-                  <div key={idx} className="space-y-2">
-                    <span className="text-[10px] uppercase font-sans font-extrabold text-slate-500 tracking-wider block">
-                      {portfolio.role}
-                    </span>
-                    <div className="space-y-1.5">
-                      {portfolio.items?.map((item, i) => (
-                        <div 
-                          key={i}
-                          className="bg-white p-2.5 border border-slate-200 hover:border-[#0D5230] transition-colors flex items-center justify-between"
-                        >
-                          <span className="font-serif font-bold text-xs text-slate-800">{item.name}</span>
-                          <span className="text-[10px] font-mono font-bold text-[#0D5230] bg-[#0D5230]/5 px-2 py-0.5 uppercase">
-                            Class {item.batch}
-                          </span>
-                        </div>
-                      ))}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {Object.entries(
+                  dynamicExecPortfolios.reduce((acc, m) => {
+                    if (!acc[m.roleTitle]) acc[m.roleTitle] = [];
+                    acc[m.roleTitle].push(m);
+                    return acc;
+                  }, {} as Record<string, CommitteeMember[]>)
+                ).map(([roleTitle, items], idx) => {
+                  const memberItems = items as CommitteeMember[];
+                  return (
+                    <div key={idx} className="space-y-2">
+                      <span className="text-[10px] uppercase font-sans font-extrabold text-slate-500 tracking-wider block">
+                        ♦️ {roleTitle}
+                      </span>
+                      <div className="space-y-1.5">
+                        {memberItems.map((item, i) => (
+                          <div 
+                            key={item.id || i}
+                            className="bg-white p-2.5 border border-slate-200 hover:border-[#0D5230] transition-colors flex items-center justify-between"
+                          >
+                            <span className="font-serif font-bold text-xs text-slate-800">{item.name}</span>
+                            {item.batchYear && (
+                              <span className="text-[10px] font-mono font-bold text-[#0D5230] bg-[#0D5230]/5 px-2 py-0.5 uppercase">
+                                Class {item.batchYear}
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Section: Members & Co-opt Members */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -257,15 +184,17 @@ export default function Committee() {
               </h4>
 
               <div className="space-y-2">
-                {executiveCommittee.members.map((m, idx) => (
-                  <div key={idx} className="bg-white p-3 border border-slate-200 hover:border-[#0D5230] flex items-center justify-between font-sans transition-all">
+                {dynamicExecMembers.map((m, idx) => (
+                  <div key={m.id || idx} className="bg-white p-3 border border-slate-200 hover:border-[#0D5230] flex items-center justify-between font-sans transition-all">
                     <div className="flex items-center gap-2">
                       <span className="text-slate-400 font-bold text-xs">{idx + 15})</span>
                       <span className="font-serif font-bold text-xs text-slate-800">{m.name}</span>
                     </div>
-                    <span className="text-[10px] font-mono font-bold text-[#0D5230] bg-[#0D5230]/5 px-2 py-0.5 uppercase">
-                      Class {m.batch}
-                    </span>
+                    {m.batchYear && (
+                      <span className="text-[10px] font-mono font-bold text-[#0D5230] bg-[#0D5230]/5 px-2 py-0.5 uppercase">
+                        Class {m.batchYear}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
@@ -279,8 +208,8 @@ export default function Committee() {
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {executiveCommittee.coOptMembers.map((m, idx) => (
-                  <div key={idx} className="bg-white p-3 border border-slate-200 hover:border-emerald-600 flex items-center gap-2 font-sans transition-all">
+                {dynamicCoOpt.map((m, idx) => (
+                  <div key={m.id || idx} className="bg-white p-3 border border-slate-200 hover:border-emerald-600 flex items-center gap-2 font-sans transition-all">
                     <span className="text-emerald-600 font-bold text-[10px] bg-emerald-50 px-1.5 py-0.5 uppercase tracking-wide">
                       Co-Opt {idx + 1}
                     </span>
@@ -301,7 +230,7 @@ export default function Committee() {
               <GraduationCap className="h-6 w-6 text-amber-600" />
               <span>Advisory Committee</span>
               <span className="text-amber-800 font-sans font-bold text-sm bg-amber-100 border border-amber-200 px-2.5 py-0.5 uppercase tracking-wide">
-                {advisoryCommittee.term}
+                {advisoryTerm}
               </span>
             </h3>
             <p className="text-slate-500 text-xs font-sans italic">
@@ -315,12 +244,12 @@ export default function Committee() {
 
           {/* Advisory Members Grid list */}
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {advisoryCommittee.members.map((m, idx) => {
-              const isSpecial = m.special;
+            {dynamicAdvisory.map((m, idx) => {
+              const isSpecial = m.specialTag;
               
               return (
                 <div 
-                  key={idx}
+                  key={m.id || idx}
                   className={`p-3 border transition-all flex items-center gap-3 shadow-2xs relative overflow-hidden group ${
                     isSpecial === 'sports'
                       ? 'bg-gradient-to-br from-green-50/70 to-emerald-50/40 border-emerald-500 hover:border-[#0D5230] hover:shadow-[3px_3px_0px_0px_rgba(16,185,129,0.2)]'
@@ -359,7 +288,7 @@ export default function Committee() {
                         ? 'text-amber-800'
                         : 'text-slate-400'
                     }`}>
-                      {m.role || "Advisory Trustee"}
+                      {m.roleTitle || "Advisory Trustee"}
                     </span>
                   </div>
                 </div>

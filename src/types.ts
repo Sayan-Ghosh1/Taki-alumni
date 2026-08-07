@@ -122,3 +122,15 @@ export interface MembershipPlan {
   benefits: string[];
   isPopular?: boolean;
 }
+
+export interface CommitteeMember {
+  id: string;
+  committeeType: 'executive' | 'advisory';
+  category: 'officer_leadership' | 'officer_portfolio' | 'executive_member' | 'co_opt_member' | 'advisory_member';
+  roleTitle: string;
+  name: string;
+  batchYear?: string;
+  description?: string;
+  displayOrder?: number;
+  specialTag?: string;
+}
