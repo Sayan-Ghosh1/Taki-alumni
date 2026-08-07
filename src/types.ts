@@ -84,15 +84,6 @@ export interface GalleryPhoto {
     batchYear: number;
   };
   uploadedAt: string;
-  likes: string[]; // array of user emails
-  comments: {
-    id: string;
-    authorName: string;
-    authorEmail: string;
-    authorBatch: number;
-    text: string;
-    timestamp: string;
-  }[];
 }
 
 export interface AlumniNotice {

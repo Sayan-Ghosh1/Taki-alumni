@@ -302,26 +302,7 @@ async function startServer() {
         email: "amit.sen@taki.alumni",
         batchYear: 1988
       },
-      uploadedAt: new Date(Date.now() - 3600000 * 48).toISOString(), // 2 days ago
-      likes: ["sourav.das@taki.alumni", "pradip.banerjee@taki.alumni"],
-      comments: [
-        {
-          id: "gc1",
-          authorName: "Sourav Das",
-          authorEmail: "sourav.das@taki.alumni",
-          authorBatch: 2005,
-          text: "Look at that speed! Next year I will definitely participate in the veteran sprint event too.",
-          timestamp: new Date(Date.now() - 3600000 * 36).toISOString()
-        },
-        {
-          id: "gc2",
-          authorName: "Pradip Kumar Banerjee",
-          authorEmail: "pradip.banerjee@taki.alumni",
-          authorBatch: 1976,
-          text: "Excellent spirit, boys! Keep the athletic traditions of Taki House flying high.",
-          timestamp: new Date(Date.now() - 3600000 * 24).toISOString()
-        }
-      ]
+      uploadedAt: new Date(Date.now() - 3600000 * 48).toISOString() // 2 days ago
     },
     {
       id: "g2",
@@ -334,18 +315,7 @@ async function startServer() {
         email: "sourav.das@taki.alumni",
         batchYear: 2005
       },
-      uploadedAt: new Date(Date.now() - 3600000 * 120).toISOString(),
-      likes: ["amit.sen@taki.alumni", "sayantanroy58581@gmail.com"],
-      comments: [
-        {
-          id: "gc3",
-          authorName: "Amit Sen",
-          authorEmail: "amit.sen@taki.alumni",
-          authorBatch: 1988,
-          text: "Basanti kurtas and anjali in the school lobby... sweetest memories ever. Miss those beautiful school-days bhog distribution!",
-          timestamp: new Date(Date.now() - 3600000 * 96).toISOString()
-        }
-      ]
+      uploadedAt: new Date(Date.now() - 3600000 * 120).toISOString()
     },
     {
       id: "g3",
@@ -358,18 +328,7 @@ async function startServer() {
         email: "pradip.banerjee@taki.alumni",
         batchYear: 1976
       },
-      uploadedAt: new Date(Date.now() - 3600000 * 72).toISOString(),
-      likes: ["sourav.das@taki.alumni"],
-      comments: [
-        {
-          id: "gc4",
-          authorName: "Amit Sen",
-          authorEmail: "amit.sen@taki.alumni",
-          authorBatch: 1988,
-          text: "What a powerful performance! The acting standards of our alumni theatre group are top-notch.",
-          timestamp: new Date(Date.now() - 3600000 * 50).toISOString()
-        }
-      ]
+      uploadedAt: new Date(Date.now() - 3600000 * 72).toISOString()
     },
     {
       id: "g4",
@@ -382,18 +341,7 @@ async function startServer() {
         email: "amit.sen@taki.alumni",
         batchYear: 1988
       },
-      uploadedAt: new Date(Date.now() - 3600000 * 15).toISOString(),
-      likes: ["pradip.banerjee@taki.alumni", "sourav.das@taki.alumni"],
-      comments: [
-        {
-          id: "gc5",
-          authorName: "Sourav Das",
-          authorEmail: "sourav.das@taki.alumni",
-          authorBatch: 2005,
-          text: "Our football legacy remains unmatched in North Kolkata! Kudos to the team.",
-          timestamp: new Date(Date.now() - 3600000 * 10).toISOString()
-        }
-      ]
+      uploadedAt: new Date(Date.now() - 3600000 * 15).toISOString()
     },
     {
       id: "g5",
@@ -406,9 +354,7 @@ async function startServer() {
         email: "sourav.das@taki.alumni",
         batchYear: 2005
       },
-      uploadedAt: new Date(Date.now() - 3600000 * 180).toISOString(),
-      likes: ["amit.sen@taki.alumni"],
-      comments: []
+      uploadedAt: new Date(Date.now() - 3600000 * 180).toISOString()
     },
     {
       id: "g6",
@@ -421,18 +367,7 @@ async function startServer() {
         email: "pradip.banerjee@taki.alumni",
         batchYear: 1976
       },
-      uploadedAt: new Date(Date.now() - 3600000 * 300).toISOString(),
-      likes: ["amit.sen@taki.alumni", "sourav.das@taki.alumni"],
-      comments: [
-        {
-          id: "gc6",
-          authorName: "Amit Sen",
-          authorEmail: "amit.sen@taki.alumni",
-          authorBatch: 1988,
-          text: "Haha! We might have gray hair, but our grip was rock solid. Better luck next year Sourav and team!",
-          timestamp: new Date(Date.now() - 3600000 * 290).toISOString()
-        }
-      ]
+      uploadedAt: new Date(Date.now() - 3600000 * 300).toISOString()
     },
     {
       id: "g7",
@@ -445,18 +380,7 @@ async function startServer() {
         email: "pradip.banerjee@taki.alumni",
         batchYear: 1976
       },
-      uploadedAt: new Date(Date.now() - 3600000 * 500).toISOString(),
-      likes: ["amit.sen@taki.alumni", "sourav.das@taki.alumni", "sayantanroy58581@gmail.com"],
-      comments: [
-        {
-          id: "gc7",
-          authorName: "Amit Sen",
-          authorEmail: "amit.sen@taki.alumni",
-          authorBatch: 1988,
-          text: "What a spectacular historical asset. This building stands as a temple of knowledge for generations of Sealdah/Kolkata boys.",
-          timestamp: new Date(Date.now() - 3600000 * 480).toISOString()
-        }
-      ]
+      uploadedAt: new Date(Date.now() - 3600000 * 500).toISOString()
     }
   ];
 
@@ -633,9 +557,7 @@ async function startServer() {
             email: row.uploaded_by_email || "",
             batchYear: Number(row.uploaded_by_batch || 2010)
           },
-          uploadedAt: row.uploaded_at || row.uploadedAt || new Date().toISOString(),
-          likes: Array.isArray(row.likes) ? row.likes : [],
-          comments: Array.isArray(row.comments) ? row.comments : []
+          uploadedAt: row.uploaded_at || row.uploadedAt || new Date().toISOString()
         }));
         fetchedPhotos.sort((a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime());
         galleryPhotos.length = 0;
@@ -1371,9 +1293,7 @@ async function startServer() {
         email: user ? user.email : "admin@taki.alumni",
         batchYear: user ? user.batchYear : 1988
       },
-      uploadedAt: new Date().toISOString(),
-      likes: [],
-      comments: []
+      uploadedAt: new Date().toISOString()
     };
 
     galleryPhotos.unshift(newPhoto);
@@ -1386,9 +1306,7 @@ async function startServer() {
       tag: newPhoto.tag,
       media_type: newPhoto.mediaType,
       uploaded_by: newPhoto.uploadedBy,
-      uploaded_at: newPhoto.uploadedAt,
-      likes: newPhoto.likes,
-      comments: newPhoto.comments
+      uploaded_at: newPhoto.uploadedAt
     }), "Admin Gallery Create");
 
     res.status(201).json({ success: true, photo: newPhoto });
@@ -1417,9 +1335,7 @@ async function startServer() {
       tag: photo.tag,
       media_type: photo.mediaType,
       uploaded_by: photo.uploadedBy,
-      uploaded_at: photo.uploadedAt,
-      likes: photo.likes,
-      comments: photo.comments
+      uploaded_at: photo.uploadedAt
     }), "Admin Gallery Update");
 
     res.json({ success: true, photo });
@@ -1813,9 +1729,7 @@ async function startServer() {
         email: user.email,
         batchYear: user.batchYear
       },
-      uploadedAt: new Date().toISOString(),
-      likes: [],
-      comments: []
+      uploadedAt: new Date().toISOString()
     };
 
     galleryPhotos.unshift(newPhoto); // Add to the beginning of the list
@@ -1828,84 +1742,10 @@ async function startServer() {
       tag: newPhoto.tag,
       media_type: newPhoto.mediaType || 'image',
       uploaded_by: newPhoto.uploadedBy,
-      uploaded_at: newPhoto.uploadedAt,
-      likes: newPhoto.likes,
-      comments: newPhoto.comments
+      uploaded_at: newPhoto.uploadedAt
     }), "User Gallery Create");
 
     res.status(201).json({ success: true, photo: newPhoto });
-  });
-
-  // Toggle Like on a Photo
-  app.post("/api/gallery/:id/like", (req, res) => {
-    const { id } = req.params;
-    const { email } = req.body;
-
-    if (!email) {
-      res.status(400).json({ error: "User email is required to like/unlike photos." });
-      return;
-    }
-
-    const photo = galleryPhotos.find(p => p.id === id);
-    if (!photo) {
-      res.status(404).json({ error: "Photo not found." });
-      return;
-    }
-
-    const userEmailLower = email.toLowerCase().trim();
-    const index = photo.likes.indexOf(userEmailLower);
-
-    if (index === -1) {
-      photo.likes.push(userEmailLower);
-    } else {
-      photo.likes.splice(index, 1);
-    }
-
-    safeSupabaseOperation(() => supabase.from("gallery_photos").update({
-      likes: photo.likes
-    }).eq("id", photo.id), "Gallery Like Toggle");
-
-    res.json({ success: true, photo });
-  });
-
-  // Add a Comment to a Photo
-  app.post("/api/gallery/:id/comment", (req, res) => {
-    const { id } = req.params;
-    const { email, text } = req.body;
-
-    if (!email || !text || !text.trim()) {
-      res.status(400).json({ error: "User email and comment text are required." });
-      return;
-    }
-
-    const photo = galleryPhotos.find(p => p.id === id);
-    if (!photo) {
-      res.status(404).json({ error: "Photo not found." });
-      return;
-    }
-
-    const user = users.find(u => u.email.toLowerCase() === email.toLowerCase().trim());
-    if (!user) {
-      res.status(404).json({ error: "User profile not found." });
-      return;
-    }
-
-    const newComment = {
-      id: "gc" + Math.floor(100000 + Math.random() * 900000),
-      authorName: user.name,
-      authorEmail: user.email,
-      authorBatch: user.batchYear,
-      text: text.trim(),
-      timestamp: new Date().toISOString()
-    };
-
-    photo.comments.push(newComment);
-
-    safeSupabaseOperation(() => supabase.from("gallery_photos").update({
-      comments: photo.comments
-    }).eq("id", photo.id), "Gallery Comment Add");
-
-    res.status(201).json({ success: true, comment: newComment, photo });
   });
 
   // Serve static assets from public directory
