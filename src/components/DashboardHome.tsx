@@ -20,7 +20,6 @@ import {
   Pin,
   Trash2
 } from 'lucide-react';
-import Events from './Events';
 import MembershipCard from './MembershipCard';
 
 interface DashboardHomeProps {
@@ -353,8 +352,7 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
             </div>
           </div>
 
-          {/* Editorial Events List */}
-          <Events user={user} />
+          {/* Editorial Events List removed as requested */}
         </div>
 
         {/* Sidebar: Heritage & Quick Profile (Right 1 column) */}

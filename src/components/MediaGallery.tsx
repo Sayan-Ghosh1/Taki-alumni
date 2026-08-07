@@ -5,16 +5,10 @@ import {
   Image as ImageIcon, 
   Heart, 
   MessageSquare, 
-  Plus, 
   X, 
-  Upload, 
   User, 
-  Sparkles, 
   Clock, 
-  Info,
-  ChevronRight,
   Send,
-  Check,
   Film,
   Play,
   Trash2
@@ -31,55 +25,11 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<string>('All');
-  
-  // Contribution Form State
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newUrl, setNewUrl] = useState('');
-  const [newMediaType, setNewMediaType] = useState<'image' | 'video'>('image');
-  const [newDescription, setNewDescription] = useState('');
-  const [newTag, setNewTag] = useState<'Cultural Events' | 'Sports & Athletics' | 'School Heritage' | 'Alumni Gathering'>('Cultural Events');
-  const [formSuccess, setFormSuccess] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
 
   // Selected Photo for Lightbox Modal
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
   const [newCommentText, setNewCommentText] = useState('');
   const [commentSubmitting, setCommentSubmitting] = useState(false);
-
-  // Suggested preset photos for easy adding
-  const presets = [
-    {
-      title: "Annual Sports Running Event",
-      tag: "Sports & Athletics",
-      url: "https://images.unsplash.com/photo-1476480862126-209bfaa8edc8?w=800",
-      desc: "Athletes waiting at the starting blocks for the sprint showdown."
-    },
-    {
-      title: "Inter-School Cricket Victory Celebration",
-      tag: "Sports & Athletics",
-      url: "https://images.unsplash.com/photo-1531415074968-036ba1b575da?w=800",
-      desc: "Team celebrating on the field after a grand final victory in South Kolkata."
-    },
-    {
-      title: "Drama Club Stage Setup",
-      tag: "Cultural Events",
-      url: "https://images.unsplash.com/photo-1507676184212-d03ab07a01bf?w=800",
-      desc: "Backstage setup and lighting rehearsals for the grand alumni drama play."
-    },
-    {
-      title: "School Library Archival Records",
-      tag: "School Heritage",
-      url: "https://images.unsplash.com/photo-1506880018603-83d5b814b5a6?w=800",
-      desc: "Old text journals and study notes dating back to the late 1940s."
-    },
-    {
-      title: "Pre-Puja Reunion Lunch",
-      tag: "Alumni Gathering",
-      url: "https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=800",
-      desc: "Alumni coming together for a festive feast ahead of Durga Puja celebrations."
-    }
-  ];
 
   const fetchPhotos = async () => {
     try {
@@ -180,51 +130,6 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
     }
   };
 
-  const handleAddPhotoSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim() || !newUrl.trim()) {
-      alert("Please provide at least a Title and Image/Video URL.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const parsed = parseMediaUrl(newUrl.trim(), newMediaType);
-      const response = await fetch('/api/gallery', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: newTitle.trim(),
-          url: parsed.displayUrl,
-          description: newDescription.trim(),
-          tag: newTag,
-          mediaType: parsed.mediaType,
-          uploaderEmail: currentUser.email
-        })
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setPhotos(prev => [data.photo, ...prev]);
-        setFormSuccess(true);
-        setNewTitle('');
-        setNewUrl('');
-        setNewDescription('');
-        setTimeout(() => {
-          setFormSuccess(false);
-          setShowAddForm(false);
-        }, 2000);
-      } else {
-        alert("Could not contribute media. Please check credentials.");
-      }
-    } catch (err) {
-      console.error('Error contributing media:', err);
-      alert("Connection failure.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
   const filteredPhotos = photos.filter(photo => {
     if (filter === 'All') return true;
     return photo.tag === filter;
@@ -251,152 +156,7 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
         </div>
       </div>
 
-      {/* 2. Photo Contribution Drawer Panel */}
-      <AnimatePresence>
-        {showAddForm && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="overflow-hidden"
-          >
-            <div className="bg-white border-2 border-[#0D5230] p-6 shadow-[4px_4px_0px_0px_rgba(13,82,48,0.2)] space-y-6">
-              <div className="flex items-center gap-2 border-b border-dashed border-[#0D5230]/20 pb-3">
-                <Sparkles className="h-5 w-5 text-[#0D5230]" />
-                <h3 className="font-serif font-bold text-base text-[#0D5230]">Share Your Memorabilia</h3>
-              </div>
-
-              {formSuccess ? (
-                <div className="p-8 text-center bg-green-50 border border-[#0D5230] flex flex-col items-center justify-center space-y-2">
-                  <div className="p-3 bg-[#0D5230] rounded-full text-white mb-2">
-                    <Check className="h-6 w-6" />
-                  </div>
-                  <h4 className="font-serif font-bold text-lg text-[#0D5230]">Thank you, Alumnus!</h4>
-                  <p className="text-xs text-slate-600 font-sans">Your photo was added to the public school gallery successfully.</p>
-                </div>
-              ) : (
-                <form onSubmit={handleAddPhotoSubmit} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                  
-                  {/* Left Column: Input Fields */}
-                  <div className="lg:col-span-2 space-y-4 text-xs font-sans">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div className="space-y-1">
-                        <label className="block font-bold text-[#0D5230] uppercase">Photo Title *</label>
-                        <input
-                          type="text"
-                          required
-                          value={newTitle}
-                          onChange={(e) => setNewTitle(e.target.value)}
-                          placeholder="e.g. 1998 Saraswati Puja Group Photo"
-                          className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-serif text-sm bg-slate-50"
-                        />
-                      </div>
-
-                      <div className="space-y-1">
-                        <label className="block font-bold text-[#0D5230] uppercase">Category Album *</label>
-                        <select
-                          value={newTag}
-                          onChange={(e: any) => setNewTag(e.target.value)}
-                          className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-sans font-bold bg-slate-50 cursor-pointer"
-                        >
-                          <option value="Cultural Events">🎭 Cultural Events</option>
-                          <option value="Sports & Athletics">⚽ Sports & Athletics</option>
-                          <option value="School Heritage">🏛️ School Heritage</option>
-                          <option value="Alumni Gathering">🤝 Alumni Gathering</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                      <div className="space-y-1 sm:col-span-1">
-                        <label className="block font-bold text-[#0D5230] uppercase">Media Type *</label>
-                        <select
-                          value={newMediaType}
-                          onChange={(e: any) => setNewMediaType(e.target.value)}
-                          className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-sans font-bold bg-slate-50 cursor-pointer"
-                        >
-                          <option value="image">🖼️ Photo Image</option>
-                          <option value="video">🎥 Video Link</option>
-                        </select>
-                      </div>
-
-                      <div className="space-y-1 sm:col-span-2">
-                        <label className="block font-bold text-[#0D5230] uppercase">Image / Video / Google Drive Link *</label>
-                        <input
-                          type="url"
-                          required
-                          value={newUrl}
-                          onChange={(e) => setNewUrl(e.target.value)}
-                          placeholder="https://... or Google Drive link (drive.google.com/file/d/...)"
-                          className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-mono text-[11px] bg-slate-50"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-1">
-                      <label className="block font-bold text-[#0D5230] uppercase">Short Nostalgic Story / Description</label>
-                      <textarea
-                        rows={3}
-                        value={newDescription}
-                        onChange={(e) => setNewDescription(e.target.value)}
-                        placeholder="Share a story about who is in this picture, what year it was, or the feelings behind this memory..."
-                        className="w-full p-2.5 border-2 border-slate-200 focus:border-[#0D5230] focus:outline-none font-serif text-sm bg-slate-50"
-                      />
-                    </div>
-
-                    <div className="pt-2">
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="px-6 py-2.5 bg-[#0D5230] text-white hover:bg-[#0A4025] font-bold uppercase tracking-wider text-xs cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50"
-                      >
-                        <Upload className="h-4 w-4" />
-                        <span>{submitting ? 'Publishing...' : 'Publish to Portal'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Right Column: Template Preset Clickers */}
-                  <div className="bg-[#F0F7F4] p-4 border border-[#0D5230]/20 space-y-3">
-                    <span className="text-[10px] font-sans font-bold text-[#0D5230] uppercase tracking-wider block border-b border-[#0D5230]/10 pb-1.5 flex items-center gap-1">
-                      <Info className="h-3.5 w-3.5" />
-                      <span>Quick Presets for Demo</span>
-                    </span>
-                    <p className="text-[11px] text-slate-600 font-serif leading-relaxed">
-                      Don't have an image URL handy? Click any preset template below to instantly prefill our school gallery form:
-                    </p>
-
-                    <div className="space-y-2">
-                      {presets.map((preset, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => {
-                            setNewTitle(preset.title);
-                            setNewUrl(preset.url);
-                            setNewDescription(preset.desc);
-                            setNewTag(preset.tag as any);
-                          }}
-                          className="w-full text-left p-2 bg-white hover:bg-[#0D5230]/10 hover:border-[#0D5230] border border-slate-200 transition-all text-[11px] flex items-center justify-between group"
-                        >
-                          <div className="truncate pr-2">
-                            <span className="font-serif font-bold text-[#1A1A1A] block truncate">{preset.title}</span>
-                            <span className="text-[9px] text-slate-500 block uppercase font-sans mt-0.5">{preset.tag}</span>
-                          </div>
-                          <ChevronRight className="h-3 w-3 text-slate-400 group-hover:text-[#0D5230] shrink-0" />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                </form>
-              )}
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* 3. Category Select Tabs */}
+      {/* 2. Category Select Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3 font-sans" id="gallery-filters">
         {categories.map(cat => (
           <button
@@ -420,7 +180,7 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
         </div>
       )}
 
-      {/* 4. Beautiful Media Grid */}
+      {/* 3. Beautiful Media Grid */}
       {loading ? (
         <div className="flex flex-col items-center justify-center p-12 bg-white border border-slate-200 min-h-[250px]">
           <div className="h-7 w-7 border-2 border-[#0D5230] border-t-transparent rounded-full animate-spin mb-2" />
@@ -430,12 +190,6 @@ export default function MediaGallery({ currentUser }: MediaGalleryProps) {
         <div className="text-center py-12 bg-white border-2 border-[#0D5230]/20 font-sans">
           <ImageIcon className="h-10 w-10 text-slate-400 mx-auto mb-3" />
           <p className="text-sm font-serif italic text-slate-600">No photos published in the "{filter}" album yet.</p>
-          <button 
-            onClick={() => { setShowAddForm(true); }}
-            className="text-xs text-[#0D5230] font-bold hover:underline mt-2 cursor-pointer"
-          >
-            Be the first ex-student to share a photo!
-          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="gallery-photos-grid">
