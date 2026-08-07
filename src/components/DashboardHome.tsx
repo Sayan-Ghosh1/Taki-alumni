@@ -89,19 +89,6 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
     }
   };
 
-  const QuickFact = ({ icon: Icon, title, desc, value }: { icon: any, title: string, desc: string, value: string }) => (
-    <div className="bg-white border-2 border-[#0D5230] p-5 hover:scale-[1.01] transition-transform flex items-start gap-4 shadow-[3px_3px_0px_0px_rgba(13,82,48,0.15)]">
-      <div className="p-3 bg-green-50 border border-green-800/20 text-green-800">
-        <Icon className="h-5 w-5" />
-      </div>
-      <div>
-        <span className="text-[10px] text-slate-500 font-sans block uppercase tracking-wider font-bold">{title}</span>
-        <span className="text-xl font-serif italic font-bold text-[#0D5230] block mt-0.5">{value}</span>
-        <span className="text-xs text-slate-600 block mt-1 font-sans">{desc}</span>
-      </div>
-    </div>
-  );
-
   return (
     <div className="space-y-8" id="dashboard-home">
       
@@ -117,12 +104,7 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[9px] font-sans font-bold px-2 py-0.5 rounded bg-green-100 text-green-950 border border-[#0D5230]/20">BENGAL PROUD</span>
               <span className="text-[9px] font-sans font-bold px-2 py-0.5 rounded bg-[#F0F7F4] text-[#0D5230] border border-[#0D5230]/30">Roll: {user.rollNumber || "N/A"}</span>
-              <span className="text-[9px] font-sans font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-900 border border-emerald-600/40 flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse"></span>
-                Supabase: taki alumni
-              </span>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-[#0D5230] uppercase tracking-tight">
               Welcome back, {user.name}!
@@ -162,29 +144,7 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
         </div>
       </motion.div>
 
-      {/* 2. Directory / Portal Statistics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="dashboard-statistics">
-        <QuickFact 
-          icon={Users}
-          title="Alumni Network"
-          value={`${stats.totalAlumni} Connected`}
-          desc="Ex-students of Taki House registered online"
-        />
-        <QuickFact 
-          icon={MessageSquare}
-          title="Community Activity"
-          value={`${stats.activeChats} Messages`}
-          desc="Recent forum & community exchange"
-        />
-        <QuickFact 
-          icon={Calendar}
-          title="Events & Meets"
-          value={`${stats.upcomingEvents} Scheduled`}
-          desc="Upcoming alumni events in Kolkata"
-        />
-      </div>
-
-      {/* 3. Main Dashboard Grid */}
+      {/* 2. Main Dashboard Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
         {/* News & Announcements & Events (Left 2 columns) */}
