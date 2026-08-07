@@ -1,4 +1,4 @@
-import React, { useState, FormEvent } from 'react';
+import React, { useState, useEffect, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   CreditCard, 
@@ -11,9 +11,11 @@ import {
   MapPin, 
   TrendingUp, 
   Check, 
-  Building 
+  Building,
+  Loader2,
+  ShieldAlert
 } from 'lucide-react';
-import { UserProfile, MembershipTier, MembershipStatus } from '../types';
+import { UserProfile, MembershipTier, MembershipStatus, MembershipPlan } from '../types';
 import MembershipCard from './MembershipCard';
 
 interface AlumniRenewalProps {
@@ -22,7 +24,11 @@ interface AlumniRenewalProps {
 }
 
 export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalProps) {
+  const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [loadingPlans, setLoadingPlans] = useState(true);
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('');
   const [selectedTier, setSelectedTier] = useState<MembershipTier>(MembershipTier.ANNUAL);
+
   const [phone, setPhone] = useState(user.phone || '');
   const [billingAddress, setBillingAddress] = useState(user.location || 'Kolkata, West Bengal, India');
   const [paymentMethod, setPaymentMethod] = useState('UPI');
@@ -37,71 +43,34 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
   const [simulatedLog, setSimulatedLog] = useState('');
   const [isCardOpen, setIsCardOpen] = useState(false);
 
-  // Cost mapping for tiers
-  const tierPricing: Record<MembershipTier, number> = {
-    [MembershipTier.STUDENT]: 200,
-    [MembershipTier.ANNUAL]: 500,
-    [MembershipTier.LIFE]: 5000,
-    [MembershipTier.PATRON]: 10000,
+  useEffect(() => {
+    fetchPlans();
+  }, []);
+
+  const fetchPlans = async () => {
+    try {
+      setLoadingPlans(true);
+      const res = await fetch('/api/membership/plans');
+      if (res.ok) {
+        const data = await res.json();
+        const fetchedPlans: MembershipPlan[] = data.plans || [];
+        setPlans(fetchedPlans);
+        if (fetchedPlans.length > 0) {
+          const popular = fetchedPlans.find(p => p.isPopular);
+          const chosen = popular || fetchedPlans[0];
+          setSelectedPlanId(chosen.id);
+          setSelectedTier(chosen.tier);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching plans:', err);
+    } finally {
+      setLoadingPlans(false);
+    }
   };
 
-  const tiers = [
-    {
-      id: MembershipTier.STUDENT,
-      name: "Student Alumnus",
-      price: 200,
-      period: "per year",
-      desc: "Specially discounted for young boys who passed out within the last 3 years.",
-      features: [
-        "Digital Alumni Card",
-        "Community Chat access",
-        "Access to digital archive",
-        "Quarterly digital newsletter"
-      ]
-    },
-    {
-      id: MembershipTier.ANNUAL,
-      name: "Annual Member",
-      price: 500,
-      period: "per year",
-      desc: "Standard membership for all ex-students to support the daily running of the association.",
-      features: [
-        "All Student features included",
-        "Voting rights at the General Body meeting",
-        "Invitation to Kolkata local addas",
-        "Annual reunion invitation card"
-      ],
-      popular: true
-    },
-    {
-      id: MembershipTier.LIFE,
-      name: "Life Member",
-      price: 5000,
-      period: "one-time payment",
-      desc: "Become a permanent pillar of the association with zero renewal hassles forever.",
-      features: [
-        "All Annual features included",
-        "Lifetime Member badge on profile",
-        "Permanent metallic Membership Card",
-        "Priority seating at school reunions",
-        "Framed Life Member Certificate"
-      ]
-    },
-    {
-      id: MembershipTier.PATRON,
-      name: "Patron Alumnus",
-      price: 10000,
-      period: "one-time payment",
-      desc: "Reserved for distinguished alumni wishing to make an impactful contribution to school developments.",
-      features: [
-        "All Life Member features included",
-        "Official Patron Crest",
-        "Name engraved on the School Donor Wall",
-        "Guest of Honor status at Annual Sports",
-        "Personalized reports on school labs progress"
-      ]
-    }
-  ];
+  const selectedPlan = plans.find(p => p.id === selectedPlanId);
+  const activeAmount = selectedPlan ? selectedPlan.fee : 500;
 
   const handleStartPayment = (e: FormEvent) => {
     e.preventDefault();
@@ -128,10 +97,12 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             email: user.email,
-            tier: selectedTier,
+            tier: selectedPlan?.tier || selectedTier,
+            planId: selectedPlanId,
+            planName: selectedPlan?.name,
             paymentMethod,
             billingAddress,
-            amount: tierPricing[selectedTier]
+            amount: activeAmount
           }),
         });
 
@@ -178,51 +149,81 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
           >
             {/* Left: Tiers Selection */}
             <div className="lg:col-span-2 space-y-6">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D5230]">1. Select Membership Plan</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {tiers.map((tier) => {
-                  const isSelected = selectedTier === tier.id;
-                  return (
-                    <div 
-                      key={tier.id}
-                      onClick={() => setSelectedTier(tier.id)}
-                      className={`p-5 border-2 text-left cursor-pointer transition-all relative flex flex-col justify-between rounded-none ${
-                        isSelected 
-                          ? 'bg-white border-[#0D5230] shadow-[4px_4px_0px_0px_rgba(13,82,48,0.25)]' 
-                          : 'bg-white border-slate-200 hover:border-[#0D5230] hover:bg-green-50/10'
-                      }`}
-                    >
-                      {tier.popular && (
-                        <span className="absolute top-3 right-3 bg-[#0D5230] text-white text-[9px] font-sans font-bold px-2 py-0.5 rounded-none uppercase tracking-wider">
-                          Recommended
-                        </span>
-                      )}
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D5230] flex items-center justify-between">
+                <span>1. Select Membership Plan</span>
+                {plans.length > 0 && <span className="text-[10px] text-slate-500 font-normal font-sans">({plans.length} available)</span>}
+              </h3>
 
-                      <div className="space-y-2">
-                        <span className={`text-xs font-sans font-bold tracking-wider uppercase ${isSelected ? 'text-[#0D5230]' : 'text-slate-500'}`}>
-                          {tier.name}
-                        </span>
-                        
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-2xl font-serif font-black text-[#0D5230]">₹{tier.price}</span>
-                          <span className="text-xs text-slate-500 font-mono">/ {tier.period}</span>
+              {loadingPlans ? (
+                <div className="bg-white border-2 border-[#0D5230]/20 p-8 text-center space-y-2 rounded">
+                  <Loader2 className="h-6 w-6 text-[#0D5230] animate-spin mx-auto" />
+                  <p className="text-xs text-slate-500 font-serif">Loading latest membership plans from association registry...</p>
+                </div>
+              ) : plans.length === 0 ? (
+                <div className="bg-white border-2 border-dashed border-[#0D5230]/30 p-8 text-center rounded space-y-2">
+                  <ShieldAlert className="h-10 w-10 text-[#0D5230]/40 mx-auto" />
+                  <h4 className="font-serif font-black text-[#0D5230] text-sm">No Active Membership Plans</h4>
+                  <p className="text-xs text-slate-500 font-sans max-w-md mx-auto">
+                    No active membership tiers have been published yet by the administration. Plans created in the Admin Panel will appear here automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {plans.map((plan) => {
+                    const isSelected = selectedPlanId === plan.id;
+                    const benefitsList = Array.isArray(plan.benefits) 
+                      ? plan.benefits 
+                      : (typeof plan.benefits === 'string' ? JSON.parse(plan.benefits) : []);
+
+                    return (
+                      <div 
+                        key={plan.id}
+                        onClick={() => {
+                          setSelectedPlanId(plan.id);
+                          setSelectedTier(plan.tier);
+                        }}
+                        className={`p-5 border-2 text-left cursor-pointer transition-all relative flex flex-col justify-between rounded-none ${
+                          isSelected 
+                            ? 'bg-white border-[#0D5230] shadow-[4px_4px_0px_0px_rgba(13,82,48,0.25)]' 
+                            : 'bg-white border-slate-200 hover:border-[#0D5230] hover:bg-green-50/10'
+                        }`}
+                      >
+                        {plan.isPopular && (
+                          <span className="absolute top-3 right-3 bg-[#0D5230] text-white text-[9px] font-sans font-bold px-2 py-0.5 rounded-none uppercase tracking-wider">
+                            Recommended
+                          </span>
+                        )}
+
+                        <div className="space-y-2">
+                          <span className={`text-xs font-sans font-bold tracking-wider uppercase ${isSelected ? 'text-[#0D5230]' : 'text-slate-500'}`}>
+                            {plan.name}
+                          </span>
+                          
+                          <div className="flex items-baseline gap-1">
+                            <span className="text-2xl font-serif font-black text-[#0D5230]">₹{plan.fee}</span>
+                            <span className="text-xs text-slate-500 font-mono">
+                              / {plan.durationYears === 0 ? 'one-time lifetime' : plan.durationYears === 1 ? 'per year' : `${plan.durationYears} years`}
+                            </span>
+                          </div>
+
+                          <p className="text-xs text-slate-600 leading-normal font-sans">{plan.description}</p>
                         </div>
 
-                        <p className="text-xs text-slate-600 leading-normal font-sans">{tier.desc}</p>
-                      </div>
-
-                      <div className="mt-4 pt-4 border-t border-[#0D5230]/10 space-y-2 text-xs font-sans">
-                        {tier.features.map((feat, idx) => (
-                          <div key={idx} className="flex items-center gap-2 text-slate-700">
-                            <Check className="h-3.5 w-3.5 text-[#0D5230] shrink-0" />
-                            <span>{feat}</span>
+                        {benefitsList.length > 0 && (
+                          <div className="mt-4 pt-4 border-t border-[#0D5230]/10 space-y-2 text-xs font-sans">
+                            {benefitsList.map((feat: string, idx: number) => (
+                              <div key={idx} className="flex items-center gap-2 text-slate-700">
+                                <Check className="h-3.5 w-3.5 text-[#0D5230] shrink-0" />
+                                <span>{feat}</span>
+                              </div>
+                            ))}
                           </div>
-                        ))}
+                        )}
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Right: Checkout Details */}
@@ -367,7 +368,7 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
                 {/* Total Cost Display */}
                 <div className="pt-3 border-t border-[#0D5230]/15 flex items-center justify-between font-sans">
                   <span className="text-sm font-semibold text-slate-700">Total Contribution:</span>
-                  <span className="text-xl font-serif font-black text-[#0D5230]">₹{tierPricing[selectedTier]}</span>
+                  <span className="text-xl font-serif font-black text-[#0D5230]">₹{activeAmount}</span>
                 </div>
 
                 <button 

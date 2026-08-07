@@ -606,6 +606,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   };
 
   const handleDeletePlan = async (id: string) => {
+    setPlans(prev => prev.filter(p => String(p.id) !== String(id)));
     try {
       const res = await fetch(`/api/admin/membership/plans/${id}`, {
         method: 'DELETE',
@@ -614,9 +615,31 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
       if (res.ok) {
         showSuccess('Plan deleted.');
         fetchAllAdminData();
+      } else {
+        fetchAllAdminData();
       }
     } catch (err) {
       setError('Failed to delete plan.');
+      fetchAllAdminData();
+    }
+  };
+
+  const handleClearAllPlans = async () => {
+    setPlans([]);
+    try {
+      const res = await fetch('/api/admin/membership/plans/clear/all', {
+        method: 'DELETE',
+        headers: { 'x-admin-role': 'admin' }
+      });
+      if (res.ok) {
+        showSuccess('All membership plans cleared.');
+        fetchAllAdminData();
+      } else {
+        fetchAllAdminData();
+      }
+    } catch (err) {
+      console.error('Error clearing membership plans:', err);
+      fetchAllAdminData();
     }
   };
 
@@ -1143,74 +1166,114 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
         <div className="bg-white border-2 border-[#0D5230] p-6 shadow-[4px_4px_0px_0px_rgba(13,82,48,0.15)] rounded-b-lg space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
             <div>
-              <h2 className="text-xl font-black font-serif italic text-[#0D5230]">Membership Plans & Renewal Fee Configurator</h2>
-              <p className="text-xs text-slate-600 font-serif">Manage tiers, pricing, and benefits displayed to alumni on the renewal screen.</p>
+              <h2 className="text-xl font-black font-serif italic text-[#0D5230] flex items-center gap-2">
+                <CreditCard className="h-6 w-6 text-[#0D5230]" />
+                <span>Membership Plans & Renewal Fee Configurator</span>
+              </h2>
+              <p className="text-xs text-slate-600 font-serif">Manage tiers, pricing, and benefits displayed to alumni on the renewal screen. Stored in Supabase <code>membership_plans</code> table.</p>
             </div>
-            <button
-              onClick={() => {
-                resetPlanForm();
-                setPlanModalOpen(true);
-              }}
-              className="px-4 py-2 bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 rounded cursor-pointer transition-all shadow-sm"
-            >
-              <Plus className="h-4 w-4" />
-              <span>Create Plan Tier</span>
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              {plans.length > 0 && (
+                <button
+                  onClick={handleClearAllPlans}
+                  className="bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs uppercase tracking-wider px-3.5 py-2.5 flex items-center gap-1.5 rounded border border-red-300 cursor-pointer transition-all active:scale-95 shrink-0"
+                  title="Clear all membership plans"
+                >
+                  <Trash2 className="h-4 w-4 text-red-600" />
+                  <span>Clear All ({plans.length})</span>
+                </button>
+              )}
+
+
+
+              <button
+                onClick={() => {
+                  resetPlanForm();
+                  setPlanModalOpen(true);
+                }}
+                className="px-4 py-2.5 bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 rounded cursor-pointer transition-all shadow-sm shrink-0"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create Plan Tier</span>
+              </button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {plans.map(p => (
-              <div key={p.id} className="border-2 border-[#0D5230] bg-[#F4F9F6] p-5 rounded flex flex-col justify-between space-y-4 shadow-sm relative">
-                {p.isPopular && (
-                  <span className="absolute -top-2.5 right-4 px-2 py-0.5 bg-amber-500 text-white text-[8px] font-black uppercase tracking-widest rounded-full shadow">
-                    Most Popular
-                  </span>
-                )}
-                <div>
-                  <span className="text-[10px] font-bold text-[#0D5230] uppercase tracking-wider block">{p.tier}</span>
-                  <h3 className="font-serif font-black text-xl text-[#1A1A1A] mt-1">{p.name}</h3>
-                  <div className="my-2">
-                    <span className="text-2xl font-black font-serif text-[#0D5230]">₹{p.fee}</span>
-                    <span className="text-xs text-slate-500 ml-1">/ {p.durationYears === 0 ? 'Lifetime' : `${p.durationYears} Year`}</span>
+          {plans.length === 0 ? (
+            <div className="bg-[#F4F9F6] border-2 border-dashed border-[#0D5230]/30 p-12 text-center rounded space-y-3">
+              <CreditCard className="h-10 w-10 text-[#0D5230]/40 mx-auto" />
+              <h3 className="font-serif font-black text-lg text-[#0D5230]">No Active Membership Plans Configured</h3>
+              <p className="text-xs text-slate-600 font-serif max-w-md mx-auto">
+                Create custom membership tiers for your alumni association. Once created, plans will automatically reflect on the user-facing Membership Renewal screen.
+              </p>
+              <button
+                onClick={() => {
+                  resetPlanForm();
+                  setPlanModalOpen(true);
+                }}
+                className="mt-2 inline-flex items-center gap-2 px-5 py-2.5 bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold text-xs uppercase tracking-wider rounded cursor-pointer transition-all shadow"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add Your First Plan</span>
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {plans.map(p => (
+                <div key={p.id} className="border-2 border-[#0D5230] bg-[#F4F9F6] p-5 rounded flex flex-col justify-between space-y-4 shadow-sm relative">
+                  {p.isPopular && (
+                    <span className="absolute -top-2.5 right-4 px-2 py-0.5 bg-amber-500 text-white text-[8px] font-black uppercase tracking-widest rounded-full shadow">
+                      Most Popular
+                    </span>
+                  )}
+                  <div>
+                    <span className="text-[10px] font-bold text-[#0D5230] uppercase tracking-wider block">{p.tier}</span>
+                    <h3 className="font-serif font-black text-xl text-[#1A1A1A] mt-1">{p.name}</h3>
+                    <div className="my-2">
+                      <span className="text-2xl font-black font-serif text-[#0D5230]">₹{p.fee}</span>
+                      <span className="text-xs text-slate-500 ml-1">/ {p.durationYears === 0 ? 'Lifetime' : `${p.durationYears} Year`}</span>
+                    </div>
+                    <p className="text-xs text-slate-600 font-serif mb-3">{p.description}</p>
+                    <ul className="space-y-1 text-xs text-slate-700">
+                      {(Array.isArray(p.benefits) ? p.benefits : []).map((b, idx) => (
+                        <li key={idx} className="flex items-center gap-1.5">
+                          <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
-                  <p className="text-xs text-slate-600 font-serif mb-3">{p.description}</p>
-                  <ul className="space-y-1 text-xs text-slate-700">
-                    {p.benefits.map((b, idx) => (
-                      <li key={idx} className="flex items-center gap-1.5">
-                        <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                        <span>{b}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
 
-                <div className="pt-3 border-t border-[#0D5230]/20 flex items-center justify-end gap-2">
-                  <button
-                    onClick={() => {
-                      setEditingPlanId(p.id);
-                      setPlanName(p.name);
-                      setPlanTier(p.tier);
-                      setPlanFee(p.fee);
-                      setPlanDurationYears(p.durationYears);
-                      setPlanDescription(p.description);
-                      setPlanBenefits(p.benefits.join(', '));
-                      setPlanPopular(p.isPopular || false);
-                      setPlanModalOpen(true);
-                    }}
-                    className="p-1.5 bg-white border border-[#0D5230]/30 text-[#0D5230] hover:bg-emerald-100 rounded cursor-pointer"
-                  >
-                    <Edit3 className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => handleDeletePlan(p.id)}
-                    className="p-1.5 bg-white border border-red-300 text-red-700 hover:bg-red-100 rounded cursor-pointer"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="pt-3 border-t border-[#0D5230]/20 flex items-center justify-end gap-2">
+                    <button
+                      onClick={() => {
+                        setEditingPlanId(p.id);
+                        setPlanName(p.name);
+                        setPlanTier(p.tier);
+                        setPlanFee(p.fee);
+                        setPlanDurationYears(p.durationYears);
+                        setPlanDescription(p.description);
+                        setPlanBenefits(Array.isArray(p.benefits) ? p.benefits.join(', ') : p.benefits || '');
+                        setPlanPopular(p.isPopular || false);
+                        setPlanModalOpen(true);
+                      }}
+                      className="p-1.5 bg-white border border-[#0D5230]/30 text-[#0D5230] hover:bg-emerald-100 rounded cursor-pointer"
+                      title="Edit Plan"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => handleDeletePlan(p.id)}
+                      className="p-1.5 bg-white border border-red-300 text-red-700 hover:bg-red-100 rounded cursor-pointer"
+                      title="Delete Plan"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1429,15 +1492,6 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
                   <span>Clear All ({committeeMembers.length})</span>
                 </button>
               )}
-
-              <button
-                onClick={() => setSqlSchemaModalOpen(true)}
-                className="bg-emerald-100 hover:bg-emerald-200 text-[#0D5230] font-bold text-xs uppercase tracking-wider px-3.5 py-2.5 flex items-center gap-1.5 rounded border border-[#0D5230]/30 cursor-pointer transition-all active:scale-95 shrink-0"
-                title="Get Supabase Table SQL Schema"
-              >
-                <Code className="h-4 w-4" />
-                <span>Supabase Schema SQL</span>
-              </button>
 
               <button
                 onClick={() => {
@@ -1903,6 +1957,8 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
         )}
       </AnimatePresence>
 
+
+
       {/* 5. Alumni Directory Card Modal */}
       <AnimatePresence>
         {alumniModalOpen && (
@@ -2187,99 +2243,6 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
         )}
       </AnimatePresence>
 
-      {/* 7. Supabase SQL Schema Modal */}
-      <AnimatePresence>
-        {sqlSchemaModalOpen && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-white border-2 border-[#0D5230] shadow-2xl max-w-2xl w-full p-6 text-left rounded space-y-4 max-h-[90vh] overflow-y-auto"
-            >
-              <div className="flex items-center justify-between border-b pb-3">
-                <h3 className="font-serif font-black text-lg text-[#0D5230] flex items-center gap-2">
-                  <Code className="h-5 w-5 text-[#0D5230]" />
-                  <span>Supabase Table Schema for Executive & Advisory Board</span>
-                </h3>
-                <button onClick={() => setSqlSchemaModalOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <p className="text-xs text-slate-600 font-serif leading-relaxed">
-                Run this SQL command in your <strong>Supabase SQL Editor</strong> to create the <code>committee_members</code> table for persistent cloud storage:
-              </p>
-
-              <div className="bg-slate-900 text-emerald-400 p-4 rounded font-mono text-xs overflow-x-auto relative group">
-                <pre>{`-- Supabase SQL Schema for Committee Members Table
-CREATE TABLE IF NOT EXISTS public.committee_members (
-  id TEXT PRIMARY KEY,
-  committee_type TEXT NOT NULL, -- 'executive' or 'advisory'
-  category TEXT NOT NULL,       -- 'officer_leadership', 'officer_portfolio', 'executive_member', 'co_opt_member', 'advisory_member'
-  role_title TEXT NOT NULL,
-  name TEXT NOT NULL,
-  batch_year TEXT DEFAULT '',
-  description TEXT DEFAULT '',
-  display_order INT DEFAULT 0,
-  special_tag TEXT DEFAULT '',
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Enable RLS (Row Level Security) if needed
-ALTER TABLE public.committee_members ENABLE ROW LEVEL SECURITY;
-
--- Allow public read access to executive board
-CREATE POLICY "Public Read Access" 
-ON public.committee_members FOR SELECT 
-USING (true);
-
--- Allow full access for all operations
-CREATE POLICY "Allow All Operations" 
-ON public.committee_members FOR ALL 
-USING (true);`}</pre>
-                <button
-                  onClick={() => {
-                    const sqlText = `-- Supabase SQL Schema for Committee Members Table
-CREATE TABLE IF NOT EXISTS public.committee_members (
-  id TEXT PRIMARY KEY,
-  committee_type TEXT NOT NULL,
-  category TEXT NOT NULL,
-  role_title TEXT NOT NULL,
-  name TEXT NOT NULL,
-  batch_year TEXT DEFAULT '',
-  description TEXT DEFAULT '',
-  display_order INT DEFAULT 0,
-  special_tag TEXT DEFAULT '',
-  created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
-ALTER TABLE public.committee_members ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "Public Read Access" ON public.committee_members FOR SELECT USING (true);
-CREATE POLICY "Allow All Operations" ON public.committee_members FOR ALL USING (true);`;
-                    navigator.clipboard.writeText(sqlText);
-                    showSuccess("SQL Schema copied to clipboard!");
-                  }}
-                  className="absolute top-3 right-3 bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-[10px] uppercase px-2.5 py-1 rounded flex items-center gap-1 cursor-pointer transition-all"
-                >
-                  <Copy className="h-3 w-3" />
-                  <span>Copy SQL</span>
-                </button>
-              </div>
-
-              <div className="flex justify-end pt-2">
-                <button
-                  onClick={() => setSqlSchemaModalOpen(false)}
-                  className="bg-[#0D5230] text-white px-5 py-2 font-bold text-xs uppercase rounded cursor-pointer hover:bg-[#0A4025]"
-                >
-                  Close
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </div>
   );
 }

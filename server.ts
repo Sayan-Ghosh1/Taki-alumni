@@ -98,6 +98,7 @@ async function startServer() {
   const committeeMembers: CommitteeMember[] = [...DEFAULT_COMMITTEE_MEMBERS];
   const deletedCommitteeIds = new Set<string>();
   const deletedCommitteeNames = new Set<string>();
+  const deletedPlanIds = new Set<string>();
 
   const chatMessages: ChatMessage[] = [
     {
@@ -517,6 +518,30 @@ async function startServer() {
         committeeMembers.push(...fetchedCommittee);
       } else if (committeeErr) {
         console.warn("[Supabase Sync] Committee members sync note:", committeeErr.message);
+      }
+
+      // 8. Fetch Membership Plans
+      const { data: dbPlans, error: planErr } = await supabase.from("membership_plans").select("*");
+      if (!planErr && dbPlans) {
+        const fetchedPlans: MembershipPlan[] = dbPlans
+          .map((row: any) => ({
+            id: String(row.id),
+            name: row.name || "",
+            tier: (row.tier || MembershipTier.ANNUAL) as MembershipTier,
+            fee: Number(row.fee || 0),
+            durationYears: Number(row.duration_years || row.durationYears || 1),
+            description: row.description || "",
+            benefits: Array.isArray(row.benefits) 
+              ? row.benefits 
+              : (typeof row.benefits === 'string' ? JSON.parse(row.benefits) : ["Voting Rights", "Official Badge"]),
+            isPopular: Boolean(row.is_popular !== undefined ? row.is_popular : row.isPopular)
+          }))
+          .filter(p => !deletedPlanIds.has(String(p.id)));
+        
+        membershipPlans.length = 0;
+        membershipPlans.push(...fetchedPlans);
+      } else if (planErr) {
+        console.warn("[Supabase Sync] Membership plans sync note:", planErr.message);
       }
     } catch (err) {
       console.warn("[Supabase Sync] Background sync note:", err);
@@ -1314,15 +1339,17 @@ async function startServer() {
   app.delete("/api/gallery/:id", handleDeleteGalleryHandler);
 
   // 4. Alumni Membership Plans Admin Endpoints
-  app.get("/api/membership/plans", (req, res) => {
+  app.get("/api/membership/plans", async (req, res) => {
+    await syncWithSupabase();
     res.json({ plans: membershipPlans });
   });
 
-  app.get("/api/admin/membership/plans", requireAdmin, (req, res) => {
+  app.get("/api/admin/membership/plans", requireAdmin, async (req, res) => {
+    await syncWithSupabase();
     res.json({ plans: membershipPlans });
   });
 
-  app.post("/api/admin/membership/plans", requireAdmin, (req, res) => {
+  app.post("/api/admin/membership/plans", requireAdmin, async (req, res) => {
     const { name, tier, fee, durationYears, description, benefits, isPopular } = req.body;
     if (!name || fee === undefined) {
       res.status(400).json({ error: "Plan name and fee are required." });
@@ -1340,9 +1367,10 @@ async function startServer() {
       isPopular: Boolean(isPopular)
     };
 
+    deletedPlanIds.delete(newPlan.id);
     membershipPlans.push(newPlan);
 
-    safeSupabaseOperation(() => supabase.from("membership_plans").insert({
+    await safeSupabaseOperation(() => supabase.from("membership_plans").upsert({
       id: newPlan.id,
       name: newPlan.name,
       tier: newPlan.tier,
@@ -1356,9 +1384,9 @@ async function startServer() {
     res.status(201).json({ success: true, plan: newPlan });
   });
 
-  app.put("/api/admin/membership/plans/:id", requireAdmin, (req, res) => {
+  app.put("/api/admin/membership/plans/:id", requireAdmin, async (req, res) => {
     const { id } = req.params;
-    const plan = membershipPlans.find(p => p.id === id);
+    const plan = membershipPlans.find(p => String(p.id) === String(id));
     if (!plan) {
       res.status(404).json({ error: "Membership plan not found." });
       return;
@@ -1373,7 +1401,10 @@ async function startServer() {
     if (benefits !== undefined) plan.benefits = Array.isArray(benefits) ? benefits : plan.benefits;
     if (isPopular !== undefined) plan.isPopular = Boolean(isPopular);
 
-    safeSupabaseOperation(() => supabase.from("membership_plans").update({
+    deletedPlanIds.delete(String(plan.id));
+
+    await safeSupabaseOperation(() => supabase.from("membership_plans").upsert({
+      id: plan.id,
       name: plan.name,
       tier: plan.tier,
       fee: plan.fee,
@@ -1381,19 +1412,35 @@ async function startServer() {
       description: plan.description,
       benefits: plan.benefits,
       is_popular: plan.isPopular
-    }).eq("id", id), "Admin Plan Update");
+    }), "Admin Plan Update");
 
     res.json({ success: true, plan });
   });
 
-  app.delete("/api/admin/membership/plans/:id", requireAdmin, (req, res) => {
+  app.delete("/api/admin/membership/plans/clear/all", requireAdmin, async (req, res) => {
+    membershipPlans.forEach(p => deletedPlanIds.add(String(p.id)));
+    membershipPlans.length = 0;
+
+    await safeSupabaseOperation(async () => {
+      await supabase.from("membership_plans").delete().neq("id", "___not_matching___");
+    }, "Admin Clear All Plans");
+
+    res.json({ success: true, message: "All membership plans cleared." });
+  });
+
+  app.delete("/api/admin/membership/plans/:id", requireAdmin, async (req, res) => {
     const { id } = req.params;
-    const index = membershipPlans.findIndex(p => p.id === id);
+    const targetIdStr = String(id);
+    const index = membershipPlans.findIndex(p => String(p.id) === targetIdStr);
     if (index !== -1) {
       membershipPlans.splice(index, 1);
     }
+    deletedPlanIds.add(targetIdStr);
 
-    safeSupabaseOperation(() => supabase.from("membership_plans").delete().eq("id", id), "Admin Plan Delete");
+    await safeSupabaseOperation(async () => {
+      await supabase.from("membership_plans").delete().eq("id", targetIdStr);
+    }, "Admin Plan Delete");
+
     res.json({ success: true, message: "Membership plan deleted" });
   });
 
