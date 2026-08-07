@@ -116,6 +116,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
   const [alumniLocation, setAlumniLocation] = useState('');
   const [alumniTier, setAlumniTier] = useState<MembershipTier>(MembershipTier.ANNUAL);
   const [alumniStatus, setAlumniStatus] = useState<MembershipStatus>(MembershipStatus.ACTIVE);
+  const [alumniRole, setAlumniRole] = useState<'user' | 'admin'>('user');
   const [alumniRollNumber, setAlumniRollNumber] = useState('');
   const [alumniAvatar, setAlumniAvatar] = useState('');
   const [directorySearch, setDirectorySearch] = useState('');
@@ -481,6 +482,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
         location: alumniLocation,
         membershipTier: alumniTier,
         membershipStatus: alumniStatus,
+        role: alumniRole,
         rollNumber: alumniRollNumber,
         avatarUrl: alumniAvatar || `https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150`
       };
@@ -525,6 +527,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
     setAlumniLocation('');
     setAlumniTier(MembershipTier.ANNUAL);
     setAlumniStatus(MembershipStatus.ACTIVE);
+    setAlumniRole('user');
     setAlumniRollNumber('');
     setAlumniAvatar('');
   };
@@ -1087,71 +1090,80 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
             />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {directory
-              .filter(u => 
-                !directorySearch || 
-                u.name.toLowerCase().includes(directorySearch.toLowerCase()) || 
-                u.email.toLowerCase().includes(directorySearch.toLowerCase()) ||
-                String(u.batchYear).includes(directorySearch)
-              )
-              .map(alumnus => (
-                <div key={alumnus.id} className="p-4 border-2 border-[#0D5230]/30 bg-white rounded flex items-start justify-between gap-3 shadow-xs">
-                  <div className="flex items-start gap-3">
-                    <img 
-                      src={alumnus.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
-                      alt={alumnus.name}
-                      className="w-12 h-12 rounded-full border-2 border-[#0D5230] object-cover shrink-0" 
-                    />
-                    <div className="space-y-0.5 text-left">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-serif font-bold text-sm text-[#1A1A1A]">{alumnus.name}</span>
-                        {alumnus.role === 'admin' && (
-                          <span className="px-1.5 py-0.2 bg-emerald-800 text-white text-[8px] font-black uppercase rounded">
-                            ADMIN
-                          </span>
-                        )}
+          {directory.length === 0 ? (
+            <div className="p-8 text-center bg-[#F4F9F6] border border-[#0D5230]/20 rounded font-serif text-slate-600">
+              <Users className="h-8 w-8 text-[#0D5230] mx-auto mb-2 opacity-60" />
+              <p className="text-sm font-bold">No registered users in Supabase database.</p>
+              <p className="text-xs text-slate-500 mt-1">Users who register or are created by the admin will be displayed here dynamically.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {directory
+                .filter(u => 
+                  !directorySearch || 
+                  u.name.toLowerCase().includes(directorySearch.toLowerCase()) || 
+                  u.email.toLowerCase().includes(directorySearch.toLowerCase()) ||
+                  String(u.batchYear).includes(directorySearch)
+                )
+                .map(alumnus => (
+                  <div key={alumnus.id} className="p-4 border-2 border-[#0D5230]/30 bg-white rounded flex items-start justify-between gap-3 shadow-xs">
+                    <div className="flex items-start gap-3">
+                      <img 
+                        src={alumnus.avatarUrl || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150'} 
+                        alt={alumnus.name}
+                        className="w-12 h-12 rounded-full border-2 border-[#0D5230] object-cover shrink-0" 
+                      />
+                      <div className="space-y-0.5 text-left">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-serif font-bold text-sm text-[#1A1A1A]">{alumnus.name}</span>
+                          {alumnus.role === 'admin' && (
+                            <span className="px-1.5 py-0.2 bg-emerald-800 text-white text-[8px] font-black uppercase rounded">
+                              ADMIN
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-[10px] font-bold text-[#0D5230] block">
+                          Batch of {alumnus.batchYear} • {alumnus.rollNumber || 'Roll N/A'}
+                        </span>
+                        <p className="text-xs text-slate-600 font-serif">{alumnus.occupation}</p>
+                        <span className="text-[10px] text-slate-500 font-mono block">{alumnus.email}</span>
                       </div>
-                      <span className="text-[10px] font-bold text-[#0D5230] block">
-                        Batch of {alumnus.batchYear} • {alumnus.rollNumber || 'Roll N/A'}
-                      </span>
-                      <p className="text-xs text-slate-600 font-serif">{alumnus.occupation}</p>
-                      <span className="text-[10px] text-slate-500 font-mono block">{alumnus.email}</span>
+                    </div>
+
+                    <div className="flex flex-col gap-1 shrink-0">
+                      <button
+                        onClick={() => {
+                          setEditingAlumniId(alumnus.id);
+                          setAlumniName(alumnus.name);
+                          setAlumniEmail(alumnus.email);
+                          setAlumniBatchYear(alumnus.batchYear);
+                          setAlumniPhone(alumnus.phone || '');
+                          setAlumniOccupation(alumnus.occupation || '');
+                          setAlumniLocation(alumnus.location || '');
+                          setAlumniTier(alumnus.membershipTier);
+                          setAlumniStatus(alumnus.membershipStatus);
+                          setAlumniRole((alumnus.role as any) || 'user');
+                          setAlumniRollNumber(alumnus.rollNumber || '');
+                          setAlumniAvatar(alumnus.avatarUrl || '');
+                          setAlumniModalOpen(true);
+                        }}
+                        className="p-1.5 bg-[#F4F9F6] border border-[#0D5230]/30 text-[#0D5230] hover:bg-emerald-100 rounded cursor-pointer"
+                        title="Edit Profile Card"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeleteAlumni(alumnus.id)}
+                        className="p-1.5 bg-red-50 border border-red-300 text-red-700 hover:bg-red-100 rounded cursor-pointer"
+                        title="Delete Record"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
-
-                  <div className="flex flex-col gap-1 shrink-0">
-                    <button
-                      onClick={() => {
-                        setEditingAlumniId(alumnus.id);
-                        setAlumniName(alumnus.name);
-                        setAlumniEmail(alumnus.email);
-                        setAlumniBatchYear(alumnus.batchYear);
-                        setAlumniPhone(alumnus.phone || '');
-                        setAlumniOccupation(alumnus.occupation || '');
-                        setAlumniLocation(alumnus.location || '');
-                        setAlumniTier(alumnus.membershipTier);
-                        setAlumniStatus(alumnus.membershipStatus);
-                        setAlumniRollNumber(alumnus.rollNumber || '');
-                        setAlumniAvatar(alumnus.avatarUrl || '');
-                        setAlumniModalOpen(true);
-                      }}
-                      className="p-1.5 bg-[#F4F9F6] border border-[#0D5230]/30 text-[#0D5230] hover:bg-emerald-100 rounded cursor-pointer"
-                      title="Edit Profile Card"
-                    >
-                      <Edit3 className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteAlumni(alumnus.id)}
-                      className="p-1.5 bg-red-50 border border-red-300 text-red-700 hover:bg-red-100 rounded cursor-pointer"
-                      title="Delete Record"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-          </div>
+                ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1672,6 +1684,46 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
                       onChange={e => setAlumniLocation(e.target.value)} 
                       className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
                     />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Membership Tier</label>
+                    <select 
+                      value={alumniTier} 
+                      onChange={e => setAlumniTier(e.target.value as any)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                    >
+                      <option value={MembershipTier.ANNUAL}>Annual Member</option>
+                      <option value={MembershipTier.LIFE}>Life Member</option>
+                      <option value={MembershipTier.PATRON}>Patron</option>
+                      <option value={MembershipTier.STUDENT}>Student Alumnus</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Membership Status</label>
+                    <select 
+                      value={alumniStatus} 
+                      onChange={e => setAlumniStatus(e.target.value as any)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                    >
+                      <option value={MembershipStatus.ACTIVE}>Active</option>
+                      <option value={MembershipStatus.EXPIRED}>Expired</option>
+                      <option value={MembershipStatus.PENDING_RENEWAL}>Pending Renewal</option>
+                      <option value={MembershipStatus.NOT_MEMBER}>Non-Member</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase text-[#0D5230] mb-1">Portal Role</label>
+                    <select 
+                      value={alumniRole} 
+                      onChange={e => setAlumniRole(e.target.value as any)}
+                      className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 p-2 text-xs font-serif rounded"
+                    >
+                      <option value="user">User</option>
+                      <option value="admin">Administrator</option>
+                    </select>
                   </div>
                 </div>
 

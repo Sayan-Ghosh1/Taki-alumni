@@ -16,86 +16,10 @@ async function startServer() {
 
   app.use(express.json());
 
-  // Default seed users
-  const DEFAULT_SEED_USERS: UserProfile[] = [
-    {
-      id: "u1",
-      email: "amit.sen@taki.alumni",
-      name: "Amit Sen",
-      batchYear: 1988,
-      phone: "+91 98300 12345",
-      occupation: "Senior Consultant at TCS",
-      location: "Salt Lake, Kolkata",
-      membershipStatus: MembershipStatus.EXPIRED,
-      membershipTier: MembershipTier.ANNUAL,
-      membershipExpiry: "2026-03-15",
-      rollNumber: "Batch88-042",
-      avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150"
-    },
-    {
-      id: "u2",
-      email: "sourav.das@taki.alumni",
-      name: "Sourav Das",
-      batchYear: 2005,
-      phone: "+91 94330 98765",
-      occupation: "Assistant Professor, Calcutta University",
-      location: "Garia, Kolkata",
-      membershipStatus: MembershipStatus.ACTIVE,
-      membershipTier: MembershipTier.LIFE,
-      membershipExpiry: "Lifetime",
-      rollNumber: "Batch05-117",
-      avatarUrl: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150"
-    },
-    {
-      id: "u3",
-      email: "sayantanroy58581@gmail.com",
-      name: "Sayantan Roy",
-      batchYear: 2015,
-      phone: "+91 98765 43210",
-      occupation: "Software Engineer",
-      location: "Kolkata, West Bengal",
-      membershipStatus: MembershipStatus.EXPIRED,
-      membershipTier: MembershipTier.ANNUAL,
-      membershipExpiry: "2026-01-10",
-      rollNumber: "Batch15-089",
-      avatarUrl: "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=150"
-    },
-    {
-      id: "u4",
-      email: "pradip.banerjee@taki.alumni",
-      name: "Pradip Kumar Banerjee",
-      batchYear: 1976,
-      phone: "+91 98311 55667",
-      occupation: "Retired Banker (SBI)",
-      location: "Lake Gardens, Kolkata",
-      membershipStatus: MembershipStatus.ACTIVE,
-      membershipTier: MembershipTier.PATRON,
-      membershipExpiry: "Lifetime",
-      rollNumber: "Batch76-003",
-      avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150"
-    },
-    {
-      id: "admin_1",
-      email: "admin@taki.alumni",
-      name: "Alumni Portal Admin",
-      batchYear: 1988,
-      phone: "+91 98300 00000",
-      occupation: "Association Administrator",
-      location: "Kolkata, WB",
-      membershipStatus: MembershipStatus.ACTIVE,
-      membershipTier: MembershipTier.PATRON,
-      membershipExpiry: "Lifetime",
-      rollNumber: "ADM-001",
-      avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150",
-      role: "admin"
-    }
-  ];
+  // Default seed users (empty by default as users are loaded dynamically from Supabase)
+  const DEFAULT_SEED_USERS: UserProfile[] = [];
 
   const DEFAULT_PASSWORDS: Record<string, string> = {
-    "amit.sen@taki.alumni": "password123",
-    "sourav.das@taki.alumni": "password123",
-    "sayantanroy58581@gmail.com": "password123",
-    "pradip.banerjee@taki.alumni": "password123",
     "admin@taki.alumni": "admin123"
   };
 
@@ -1445,7 +1369,8 @@ async function startServer() {
   });
 
   // 5. Alumni Directory Admin Endpoints
-  app.get("/api/admin/alumni/directory", requireAdmin, (req, res) => {
+  app.get("/api/admin/alumni/directory", requireAdmin, async (req, res) => {
+    await syncWithSupabase();
     res.json({ directory: users });
   });
 

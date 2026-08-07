@@ -166,7 +166,7 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="dashboard-statistics">
         <QuickFact 
           icon={Users}
-          title="Alumni Directory"
+          title="Alumni Network"
           value={`${stats.totalAlumni} Connected`}
           desc="Ex-students of Taki House registered online"
         />

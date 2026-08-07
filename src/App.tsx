@@ -130,7 +130,6 @@ export default function App() {
     { id: 'gallery', label: 'Media Gallery', icon: Camera },
     { id: 'committee', label: 'Executive Board', icon: Shield },
     { id: 'renewal', label: 'Alumni Renewal', icon: CreditCard, alert: currentUser.membershipStatus === MembershipStatus.EXPIRED },
-    { id: 'directory', label: 'Alumni Directory', icon: Users },
     { id: 'contact', label: 'Contact Us', icon: Phone },
   ];
 
