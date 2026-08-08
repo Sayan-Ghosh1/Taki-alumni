@@ -67,10 +67,32 @@ CREATE TABLE IF NOT EXISTS public.admins (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
-    password TEXT NOT NULL,
+    password TEXT,
     role TEXT DEFAULT 'admin',
+    auth_user_id UUID REFERENCES auth.users(id),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- Ensure auth_user_id column exists if table was created previously
+ALTER TABLE public.admins ADD COLUMN IF NOT EXISTS auth_user_id UUID REFERENCES auth.users(id);
+
+-- Delete old non-auth admin entries (optional)
+DELETE FROM public.admins WHERE email != 'takialumni@gmail.com';
+
+-- Insert or update the authorized administrator linked to Supabase Auth
+INSERT INTO public.admins (id, name, email, role, auth_user_id)
+VALUES (
+    'admin_taki_master',
+    'Portal Administrator',
+    'takialumni@gmail.com',
+    'admin',
+    'edb11c19-36c9-4e1c-adcc-76fdd3f172c5'
+)
+ON CONFLICT (email) 
+DO UPDATE SET 
+    auth_user_id = 'edb11c19-36c9-4e1c-adcc-76fdd3f172c5',
+    role = 'admin',
+    name = 'Portal Administrator';
 
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.chat_messages ENABLE ROW LEVEL SECURITY;

@@ -22,7 +22,8 @@ import {
   Youtube
 } from 'lucide-react';
 
-import { UserProfile, MembershipStatus } from './types';
+import { UserProfile, MembershipStatus, MembershipTier } from './types';
+import { supabase } from './lib/supabase';
 import TbaakLogo from './components/TbaakLogo';
 import Login from './components/Login';
 import DashboardHome from './components/DashboardHome';
@@ -47,20 +48,129 @@ export default function App() {
     upcomingEvents: 3
   });
 
-  // Load user from session state on startup
+  // Load user session on startup & verify Supabase Auth admin sessions
   useEffect(() => {
-    const savedUser = sessionStorage.getItem('taki_alumni_user');
-    if (savedUser) {
+    const initAuthSession = async () => {
       try {
-        const u = JSON.parse(savedUser);
-        setCurrentUser(u);
-        if (u.role === 'admin') {
-          setActiveTab('admin');
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.user) {
+          // Check if authenticated Supabase Auth user is an authorized admin in public.admins
+          let { data: adminRecord } = await supabase
+            .from('admins')
+            .select('id, name, email, role, auth_user_id')
+            .eq('auth_user_id', session.user.id)
+            .eq('role', 'admin')
+            .limit(1)
+            .maybeSingle();
+
+          // Fallback: Check by email if auth_user_id is not yet populated
+          if (!adminRecord && session.user.email) {
+            const { data: fallbackRecord } = await supabase
+              .from('admins')
+              .select('id, name, email, role, auth_user_id')
+              .eq('email', session.user.email.toLowerCase())
+              .eq('role', 'admin')
+              .limit(1)
+              .maybeSingle();
+
+            if (fallbackRecord) {
+              adminRecord = fallbackRecord;
+              if (!fallbackRecord.auth_user_id) {
+                await supabase
+                  .from('admins')
+                  .update({ auth_user_id: session.user.id })
+                  .eq('id', fallbackRecord.id);
+              }
+            }
+          }
+
+          if (adminRecord) {
+            const adminUser: UserProfile = {
+              id: String(adminRecord.id || session.user.id),
+              email: adminRecord.email || session.user.email || 'takialumni@gmail.com',
+              name: adminRecord.name || 'Portal Administrator',
+              batchYear: 1988,
+              phone: '+91 98300 00000',
+              occupation: 'Association Administrator',
+              location: 'TBAAK Headquarters, Kolkata',
+              membershipStatus: MembershipStatus.ACTIVE,
+              membershipTier: MembershipTier.PATRON,
+              membershipExpiry: 'Lifetime',
+              rollNumber: 'ADM-' + (adminRecord.id || '001'),
+              avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
+              role: 'admin'
+            };
+            setCurrentUser(adminUser);
+            sessionStorage.setItem('taki_alumni_user', JSON.stringify(adminUser));
+            setActiveTab('admin');
+            return;
+          } else {
+            // User authenticated in Supabase Auth but NOT authorized as admin
+            await supabase.auth.signOut();
+            const savedUser = sessionStorage.getItem('taki_alumni_user');
+            if (savedUser) {
+              const u = JSON.parse(savedUser);
+              if (u.role === 'admin') {
+                setCurrentUser(null);
+                sessionStorage.removeItem('taki_alumni_user');
+                setActiveTab('dashboard');
+              } else {
+                setCurrentUser(u);
+                setActiveTab('dashboard');
+              }
+            }
+            return;
+          }
+        } else {
+          // No active Supabase Auth session
+          const savedUser = sessionStorage.getItem('taki_alumni_user');
+          if (savedUser) {
+            try {
+              const u = JSON.parse(savedUser);
+              if (u.role === 'admin') {
+                // Admin must have an active Supabase Auth session
+                setCurrentUser(null);
+                sessionStorage.removeItem('taki_alumni_user');
+                setActiveTab('dashboard');
+              } else {
+                // Normal alumni user
+                setCurrentUser(u);
+                setActiveTab('dashboard');
+              }
+            } catch (err) {
+              console.error('Failed to parse user session', err);
+            }
+          }
         }
       } catch (err) {
-        console.error('Failed to parse user session', err);
+        console.error('Error initializing auth session:', err);
       }
-    }
+    };
+
+    initAuthSession();
+
+    // Listen for auth state changes (e.g. sign out)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event) => {
+      if (event === 'SIGNED_OUT') {
+        const savedUser = sessionStorage.getItem('taki_alumni_user');
+        if (savedUser) {
+          try {
+            const u = JSON.parse(savedUser);
+            if (u.role === 'admin') {
+              setCurrentUser(null);
+              sessionStorage.removeItem('taki_alumni_user');
+              setActiveTab('dashboard');
+            }
+          } catch (err) {
+            // ignore
+          }
+        }
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   const handleLoginSuccess = (user: UserProfile) => {
@@ -73,7 +183,12 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch (err) {
+      console.error('Error signing out:', err);
+    }
     setCurrentUser(null);
     sessionStorage.removeItem('taki_alumni_user');
     setActiveTab('dashboard');

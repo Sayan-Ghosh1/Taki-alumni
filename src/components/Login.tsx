@@ -1,7 +1,7 @@
 import React, { useState, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Mail, Lock, User, Calendar, MapPin, Briefcase, GraduationCap, ArrowRight, ShieldAlert, CheckCircle2, Smartphone, Sparkles, Download, X, Info, Check, Database, Copy, Facebook, Youtube } from 'lucide-react';
-import { UserProfile } from '../types';
+import { UserProfile, MembershipStatus, MembershipTier } from '../types';
 import { supabase } from '../lib/supabase';
 import TbaakLogo from './TbaakLogo';
 
@@ -29,69 +29,111 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const [copiedSql, setCopiedSql] = useState(false);
   const [showGooglePopup, setShowGooglePopup] = useState(false);
 
-  // Admin Login & Registration States
+  // Admin Login States
   const [showAdminModal, setShowAdminModal] = useState(false);
-  const [isAdminRegister, setIsAdminRegister] = useState(false);
-  const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [adminError, setAdminError] = useState('');
   const [adminLoading, setAdminLoading] = useState(false);
+  const [adminButtonStatus, setAdminButtonStatus] = useState<'idle' | 'authenticating' | 'success'>('idle');
 
   const handleAdminSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setAdminError('');
+
+    if (!adminEmail.trim() || !adminPassword.trim()) {
+      setAdminError('Please provide both email and password.');
+      return;
+    }
+
     setAdminLoading(true);
+    setAdminButtonStatus('authenticating');
 
     try {
-      if (!adminEmail || !adminPassword) {
-        setAdminError('Please provide both email and password.');
+      // Authenticate using Supabase Auth
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: adminEmail.trim(),
+        password: adminPassword,
+      });
+
+      if (error || !data.user) {
+        setAdminError('Invalid administrator email or password.');
         setAdminLoading(false);
+        setAdminButtonStatus('idle');
         return;
       }
 
-      if (isAdminRegister) {
-        if (!adminName.trim()) {
-          setAdminError('Please enter your full name as administrator.');
-          setAdminLoading(false);
-          return;
+      const userId = data.user.id;
+      const userEmail = (data.user.email || adminEmail).toLowerCase().trim();
+
+      // Query existing public.admins table
+      let { data: adminRecord } = await supabase
+        .from('admins')
+        .select('id, name, email, role, auth_user_id')
+        .eq('auth_user_id', userId)
+        .eq('role', 'admin')
+        .limit(1)
+        .maybeSingle();
+
+      // Fallback: Check by email if auth_user_id is not yet linked
+      if (!adminRecord && userEmail) {
+        const { data: fallbackRecord } = await supabase
+          .from('admins')
+          .select('id, name, email, role, auth_user_id')
+          .eq('email', userEmail)
+          .eq('role', 'admin')
+          .limit(1)
+          .maybeSingle();
+
+        if (fallbackRecord) {
+          adminRecord = fallbackRecord;
+          // Link auth_user_id in public.admins
+          if (!fallbackRecord.auth_user_id) {
+            await supabase
+              .from('admins')
+              .update({ auth_user_id: userId })
+              .eq('id', fallbackRecord.id);
+          }
         }
-        if (adminPassword.length < 6) {
-          setAdminError('Password must be at least 6 characters long.');
-          setAdminLoading(false);
-          return;
-        }
-
-        const response = await fetch('/api/auth/admin/register', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: adminEmail, password: adminPassword, name: adminName.trim() }),
-        });
-
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || 'Admin registration failed');
-        }
-
-        onLoginSuccess(data.user);
-      } else {
-        const response = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: adminEmail, password: adminPassword }),
-        });
-
-        const data = await response.json();
-        if (!response.ok) {
-          throw new Error(data.error || 'Invalid email or password');
-        }
-
-        onLoginSuccess(data.user);
       }
+
+      if (!adminRecord) {
+        await supabase.auth.signOut();
+        setAdminError('Access denied. This account is not authorized as an administrator.');
+        setAdminLoading(false);
+        setAdminButtonStatus('idle');
+        return;
+      }
+
+      setAdminButtonStatus('success');
+
+      const adminUser: UserProfile = {
+        id: String(adminRecord.id || userId),
+        email: adminRecord.email || userEmail,
+        name: adminRecord.name || 'Portal Administrator',
+        batchYear: 1988,
+        phone: '+91 98300 00000',
+        occupation: 'Association Administrator',
+        location: 'TBAAK Headquarters, Kolkata',
+        membershipStatus: MembershipStatus.ACTIVE,
+        membershipTier: MembershipTier.PATRON,
+        membershipExpiry: 'Lifetime',
+        rollNumber: 'ADM-' + (adminRecord.id || '001'),
+        avatarUrl: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150',
+        role: 'admin'
+      };
+
+      setTimeout(() => {
+        setShowAdminModal(false);
+        setAdminButtonStatus('idle');
+        setAdminLoading(false);
+        onLoginSuccess(adminUser);
+      }, 600);
+
     } catch (err: any) {
-      setAdminError(err.message || 'Authentication error');
-    } finally {
+      setAdminError(err.message || 'Invalid administrator email or password.');
       setAdminLoading(false);
+      setAdminButtonStatus('idle');
     }
   };
 
@@ -625,7 +667,6 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
                   type="button"
                   onClick={() => {
                     setAdminError('');
-                    setIsAdminRegister(false);
                     setShowAdminModal(true);
                   }}
                   className="group relative inline-flex items-center justify-center gap-3 px-8 py-3.5 bg-gradient-to-r from-[#062E19] via-[#0A4222] to-[#062E19] text-white font-black text-xs uppercase tracking-wider rounded-full shadow-[0_0_22px_rgba(16,185,129,0.4)] ring-4 ring-emerald-500/25 border border-emerald-400/50 hover:scale-[1.04] active:scale-[0.96] transition-all cursor-pointer"
@@ -1013,7 +1054,7 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
         )}
       </AnimatePresence>
 
-      {/* Admin Auth Modal (Login / Registration) */}
+      {/* Admin Auth Modal (Login) */}
       <AnimatePresence>
         {showAdminModal && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 font-sans" id="admin-auth-modal-backdrop">
@@ -1035,7 +1076,7 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
                       TBAAK PORTAL MANAGEMENT
                     </span>
                     <h3 className="font-bold text-sm tracking-wide">
-                      {isAdminRegister ? 'New Admin Registration' : 'Admin Sign In'}
+                      Admin Sign In
                     </h3>
                   </div>
                 </div>
@@ -1058,32 +1099,10 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
                 )}
 
                 <p className="text-xs text-slate-600 font-serif leading-relaxed">
-                  {isAdminRegister
-                    ? "Enter your administrator email and password below to register your admin account."
-                    : "Enter your administrator email and password to log in and manage the portal."}
+                  Enter your administrator email and password to log in and manage the portal.
                 </p>
 
                 <form onSubmit={handleAdminSubmit} className="space-y-4" id="admin-auth-form">
-                  {isAdminRegister && (
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
-                        Admin Full Name
-                      </label>
-                      <div className="relative">
-                        <User className="absolute left-3 top-3 h-4 w-4 text-[#0D5230]/50" />
-                        <input 
-                          type="text" 
-                          required
-                          value={adminName}
-                          onChange={(e) => setAdminName(e.target.value)}
-                          placeholder="e.g. Dr. Alok Mukhopadhyay"
-                          className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-4 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-serif rounded-sm"
-                          id="admin-name-input"
-                        />
-                      </div>
-                    </div>
-                  )}
-
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
                       Email Address
@@ -1104,14 +1123,13 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
 
                   <div>
                     <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
-                      Access Password {isAdminRegister ? '(Min. 6 characters)' : ''}
+                      Access Password
                     </label>
                     <div className="relative">
                       <Lock className="absolute left-3 top-3 h-4 w-4 text-[#0D5230]/50" />
                       <input 
                         type="password" 
                         required
-                        minLength={isAdminRegister ? 6 : 1}
                         value={adminPassword}
                         onChange={(e) => setAdminPassword(e.target.value)}
                         placeholder="••••••••"
@@ -1124,48 +1142,27 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
                   <button 
                     type="submit"
                     disabled={adminLoading}
-                    className="w-full bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold py-3 px-4 text-xs uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-y-px rounded shadow-sm"
+                    className="w-full bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold py-3 px-4 text-xs uppercase tracking-widest flex items-center justify-center gap-2 cursor-pointer transition-all active:translate-y-px rounded shadow-sm disabled:opacity-80"
                     id="submit-admin-auth-btn"
                   >
-                    {adminLoading ? (
-                      <span className="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                    {adminButtonStatus === 'authenticating' ? (
+                      <>
+                        <span className="inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                        <span>AUTHENTICATING...</span>
+                      </>
+                    ) : adminButtonStatus === 'success' ? (
+                      <>
+                        <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+                        <span>LOGIN SUCCESSFUL...</span>
+                      </>
                     ) : (
                       <>
-                        <span>{isAdminRegister ? "Register Admin Account" : "Sign In as Admin"}</span>
+                        <span>Sign In as Admin</span>
                         <ArrowRight className="h-4 w-4" />
                       </>
                     )}
                   </button>
                 </form>
-
-                {/* Switch between Admin Sign In and Admin Registration */}
-                <div className="pt-3 border-t border-slate-100 text-center text-xs">
-                  {isAdminRegister ? (
-                    <button 
-                      type="button"
-                      onClick={() => {
-                        setAdminError('');
-                        setIsAdminRegister(false);
-                      }} 
-                      className="text-[#0D5230] hover:underline font-bold uppercase tracking-wider text-[10px] cursor-pointer"
-                      id="switch-to-admin-login-btn"
-                    >
-                      Already an Admin? Sign in here
-                    </button>
-                  ) : (
-                    <button 
-                      type="button"
-                      onClick={() => {
-                        setAdminError('');
-                        setIsAdminRegister(true);
-                      }} 
-                      className="text-[#0D5230] hover:underline font-bold uppercase tracking-wider text-[10px] cursor-pointer"
-                      id="switch-to-admin-register-btn"
-                    >
-                      New Admin? Register Admin Account
-                    </button>
-                  )}
-                </div>
               </div>
             </motion.div>
           </div>

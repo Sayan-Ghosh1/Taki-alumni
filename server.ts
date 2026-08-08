@@ -708,63 +708,9 @@ async function startServer() {
     res.json({ user });
   });
 
-  // Admin Register (requires name, email, password - stored in distinct 'admins' Supabase table)
-  app.post("/api/auth/admin/register", async (req, res) => {
-    await syncWithSupabase();
-    const { email, password, name } = req.body;
-
-    if (!email || !password) {
-      res.status(400).json({ error: "Email and password are required for admin registration." });
-      return;
-    }
-
-    if (typeof password !== "string" || password.trim().length < 6) {
-      res.status(400).json({ error: "Password must be at least 6 characters long." });
-      return;
-    }
-
-    const lowerEmail = email.toLowerCase().trim();
-
-    // Check if user or admin already exists
-    const existingUser = users.find(u => u.email.toLowerCase() === lowerEmail);
-    if (existingUser) {
-      res.status(400).json({ error: "An account with this email already exists. Please sign in as admin." });
-      return;
-    }
-
-    const id = "admin_" + Date.now();
-    const usernamePart = lowerEmail.split('@')[0].split('.').map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
-    const adminName = (name && name.trim()) ? name.trim() : ("Admin (" + usernamePart + ")");
-
-    const newAdmin: UserProfile = {
-      id,
-      email: lowerEmail,
-      name: adminName,
-      batchYear: 1988,
-      phone: "+91 98300 00000",
-      occupation: "Association Administrator",
-      location: "TBAAK Headquarters, Kolkata",
-      membershipStatus: MembershipStatus.ACTIVE,
-      membershipTier: MembershipTier.PATRON,
-      membershipExpiry: "Lifetime",
-      rollNumber: "ADM-" + Math.floor(100 + Math.random() * 900),
-      avatarUrl: "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150",
-      role: "admin"
-    };
-
-    users.push(newAdmin);
-    passwords[lowerEmail] = password;
-
-    // Save exclusively to Supabase `admins` table
-    safeSupabaseOperation(() => supabase.from("admins").insert({
-      id,
-      name: adminName,
-      email: lowerEmail,
-      password,
-      role: "admin"
-    }), "Supabase Admin Table Insert");
-
-    res.status(201).json({ user: newAdmin, message: "Admin account registered successfully!" });
+  // Admin Register endpoint - disabled as per security requirements
+  app.post("/api/auth/admin/register", async (_req, res) => {
+    res.status(403).json({ error: "Admin registration is disabled. Administrator accounts are managed exclusively via Supabase Authentication." });
   });
 
   // Register
