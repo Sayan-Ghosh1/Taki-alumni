@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import React, { useState, useEffect } from 'react';
-import { UserProfile, MembershipStatus, AlumniNotice, Announcement } from '../types';
+import { UserProfile, MembershipStatus, AlumniNotice, Announcement, RenewalSubmission } from '../types';
 import FormattedText from './FormattedText';
 import { 
   Award, 
@@ -19,7 +19,10 @@ import {
   CreditCard,
   Megaphone,
   Pin,
-  Trash2
+  Trash2,
+  XCircle,
+  ShieldAlert,
+  RotateCcw
 } from 'lucide-react';
 import MembershipCard from './MembershipCard';
 
@@ -41,12 +44,15 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [announcementsLoading, setAnnouncementsLoading] = useState(true);
 
+  const [latestRenewal, setLatestRenewal] = useState<RenewalSubmission | null>(null);
+
   useEffect(() => {
     const fetchNoticesAndAnnouncements = async () => {
       try {
-        const [noticesRes, annRes] = await Promise.all([
+        const [noticesRes, annRes, renewalsRes] = await Promise.all([
           fetch('/api/notices'),
-          fetch('/api/announcements')
+          fetch('/api/announcements'),
+          fetch(`/api/membership/my-renewals?email=${encodeURIComponent(user.email)}`)
         ]);
         if (noticesRes.ok) {
           const data = await noticesRes.json();
@@ -56,6 +62,12 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
           const data = await annRes.json();
           setAnnouncements(data.announcements || []);
         }
+        if (renewalsRes.ok) {
+          const data = await renewalsRes.json();
+          if (data.renewals && data.renewals.length > 0) {
+            setLatestRenewal(data.renewals[0]);
+          }
+        }
       } catch (err) {
         console.error('Error loading notices/announcements on home:', err);
       } finally {
@@ -64,7 +76,7 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
       }
     };
     fetchNoticesAndAnnouncements();
-  }, []);
+  }, [user.email]);
 
   const handleDeleteAnnouncement = async (annId: string, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
@@ -116,7 +128,41 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
           </div>
 
           <div className="shrink-0 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            {isExpired ? (
+            {latestRenewal?.status === 'rejected' ? (
+              <div className="p-4 bg-red-50 border-2 border-red-800 flex items-center gap-3.5 max-w-sm text-[#1A1A1A] shadow-xs">
+                <XCircle className="h-7 w-7 text-red-700 shrink-0" />
+                <div className="text-left font-sans">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-bold text-red-800 uppercase tracking-wider block">Renewal Status</span>
+                    <span className="px-1.5 py-0.2 bg-red-700 text-white text-[9px] font-bold uppercase rounded font-mono">Rejected</span>
+                  </div>
+                  <span className="text-xs font-bold text-red-900 block mt-0.5">Admin Rejected Application</span>
+                  <p className="text-[10px] text-slate-700 line-clamp-1 mt-0.5">{latestRenewal.rejectionReason || 'Details unverified.'}</p>
+                  <button 
+                    onClick={() => onNavigate('renewal')}
+                    className="text-xs text-red-800 hover:underline font-bold mt-1.5 flex items-center gap-1 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                    <span>View Reason & Resubmit</span>
+                  </button>
+                </div>
+              </div>
+            ) : latestRenewal?.status === 'pending' ? (
+              <div className="p-4 bg-amber-50 border-2 border-amber-600 flex items-center gap-3.5 max-w-xs text-[#1A1A1A] shadow-xs">
+                <Clock className="h-6 w-6 text-amber-700 shrink-0" />
+                <div className="text-left font-sans">
+                  <span className="text-[9px] font-bold text-amber-800 block uppercase tracking-wider">Renewal Status</span>
+                  <span className="text-sm font-bold text-amber-900">Pending Admin Approval</span>
+                  <button 
+                    onClick={() => onNavigate('renewal')}
+                    className="text-xs text-amber-800 hover:underline font-bold mt-1 flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <span>Check Status & Receipt</span>
+                    <ChevronRight className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            ) : isExpired ? (
               <div className="p-4 bg-red-50 border-2 border-red-800/80 flex items-center gap-3.5 max-w-xs text-[#1A1A1A]">
                 <AlertTriangle className="h-6 w-6 text-red-800 shrink-0" />
                 <div className="text-left font-sans">

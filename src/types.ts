@@ -45,9 +45,12 @@ export interface RenewalSubmission {
   amount: number;
   paymentMethod: string;
   transactionId?: string;
+  utrNumber?: string;
+  receiptNumber?: string;
   status: 'pending' | 'approved' | 'rejected';
   submittedAt: string;
   billingAddress: string;
+  rejectionReason?: string;
 }
 
 export interface AlumniDirectoryEntry {

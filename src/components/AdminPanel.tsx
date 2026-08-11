@@ -1431,6 +1431,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
                     <div className="text-xs text-slate-600 font-serif grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5 pt-1">
                       <span><strong>Method:</strong> {req.paymentMethod}</span>
                       <span><strong>Txn ID:</strong> {req.transactionId || 'N/A'}</span>
+                      <span><strong>UTR / UPI Ref:</strong> <span className="font-mono font-semibold text-[#0D5230]">{req.utrNumber || 'N/A'}</span></span>
                       <span><strong>Submitted:</strong> {new Date(req.submittedAt).toLocaleString()}</span>
                       <span><strong>Address:</strong> {req.billingAddress}</span>
                     </div>

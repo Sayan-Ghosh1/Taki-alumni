@@ -46,15 +46,20 @@ CREATE TABLE IF NOT EXISTS public.notices (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 4. Create Renewals Table
+-- 4. Create Renewals Table (Stores all billing & transaction details for admin verification)
 CREATE TABLE IF NOT EXISTS public.renewals (
     id TEXT PRIMARY KEY,
+    receipt_number TEXT,
+    user_name TEXT,
     email TEXT,
+    roll_number TEXT,
+    phone TEXT,
     tier TEXT,
+    plan_name TEXT,
     amount NUMERIC,
-    payment_method TEXT,
     transaction_id TEXT,
-    status TEXT,
+    utr_number TEXT,
+    status TEXT DEFAULT 'pending',
     submitted_at TEXT,
     billing_address TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW()

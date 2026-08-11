@@ -13,10 +13,19 @@ import {
   Check, 
   Building,
   Loader2,
-  ShieldAlert
+  ShieldAlert,
+  XCircle,
+  CheckCircle2,
+  Clock,
+  Receipt,
+  RotateCcw,
+  FileText,
+  RefreshCw,
+  AlertCircle
 } from 'lucide-react';
-import { UserProfile, MembershipTier, MembershipStatus, MembershipPlan } from '../types';
+import { UserProfile, MembershipTier, MembershipStatus, MembershipPlan, RenewalSubmission } from '../types';
 import MembershipCard from './MembershipCard';
+import PaymentReceipt from './PaymentReceipt';
 
 interface AlumniRenewalProps {
   user: UserProfile;
@@ -29,12 +38,17 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
   const [selectedPlanId, setSelectedPlanId] = useState<string>('');
   const [selectedTier, setSelectedTier] = useState<MembershipTier>(MembershipTier.ANNUAL);
 
+  const [myRenewals, setMyRenewals] = useState<RenewalSubmission[]>([]);
+  const [loadingRenewals, setLoadingRenewals] = useState(true);
+
   const [phone, setPhone] = useState(user.phone || '');
   const [billingAddress, setBillingAddress] = useState(user.location || 'Kolkata, West Bengal, India');
   const [paymentMethod, setPaymentMethod] = useState('UPI');
   
   // Payment gateway simulation states
   const [paymentStep, setPaymentStep] = useState<'form' | 'processing' | 'success'>('form');
+  const [utrNumber, setUtrNumber] = useState('');
+  const [transactionId, setTransactionId] = useState('');
   const [upiId, setUpiId] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
@@ -45,7 +59,23 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
 
   useEffect(() => {
     fetchPlans();
-  }, []);
+    fetchMyRenewals();
+  }, [user.email]);
+
+  const fetchMyRenewals = async () => {
+    try {
+      setLoadingRenewals(true);
+      const res = await fetch(`/api/membership/my-renewals?email=${encodeURIComponent(user.email)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setMyRenewals(data.renewals || []);
+      }
+    } catch (err) {
+      console.error('Error fetching user renewals:', err);
+    } finally {
+      setLoadingRenewals(false);
+    }
+  };
 
   const fetchPlans = async () => {
     try {
@@ -102,14 +132,20 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
             planName: selectedPlan?.name,
             paymentMethod,
             billingAddress,
-            amount: activeAmount
+            amount: activeAmount,
+            utrNumber,
+            transactionId,
+            phone
           }),
         });
 
         if (response.ok) {
           const data = await response.json();
           setTxDetails(data.submission);
-          onRenewalSuccess(data.user);
+          if (data.user) {
+            onRenewalSuccess(data.user);
+          }
+          fetchMyRenewals();
           setPaymentStep('success');
         } else {
           setPaymentStep('form');
@@ -147,8 +183,278 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
             className="grid grid-cols-1 lg:grid-cols-3 gap-8"
             key="step-form"
           >
+            {/* USER RENEWAL APPLICATION STATUS SECTION */}
+            {!loadingRenewals && myRenewals.length > 0 && (
+              <div className="col-span-1 lg:col-span-3 space-y-4 mb-2">
+                {myRenewals[0].status === 'rejected' && (
+                  <div className="bg-red-50 border-2 border-red-600 shadow-[4px_4px_0px_0px_rgba(220,38,38,0.2)] p-6 font-sans text-left space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-red-200 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-10 w-10 bg-red-700 text-white flex items-center justify-center font-bold shrink-0">
+                          <XCircle className="h-7 w-7" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-serif font-black text-red-900 text-lg uppercase tracking-tight">
+                              Membership Renewal Rejected
+                            </h3>
+                            <span className="px-2.5 py-0.5 bg-red-700 text-white text-[10px] font-bold uppercase tracking-wider font-mono">
+                              REJECTED BY ADMIN
+                            </span>
+                          </div>
+                          <p className="text-xs text-red-700 font-medium">
+                            Submitted on {new Date(myRenewals[0].submittedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="bg-white border-l-4 border-red-600 p-4 space-y-2 text-xs font-serif text-slate-800 shadow-2xs">
+                      <p className="font-bold text-red-800 flex items-center gap-1.5 text-sm">
+                        <ShieldAlert className="h-4 w-4 text-red-600 shrink-0" />
+                        <span>Administrator Verification Note:</span>
+                      </p>
+                      <p className="text-slate-700 leading-relaxed font-sans pl-1">
+                        {myRenewals[0].rejectionReason || 'Your payment details or UTR/UPI reference number could not be verified in the Association bank ledger. Please double check your payment receipt and resubmit your renewal application below with valid details.'}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-red-100/60 p-3 text-xs font-sans border border-red-300/60">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Tier Applied</span>
+                        <span className="font-bold text-slate-900">{myRenewals[0].tier}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Amount</span>
+                        <span className="font-bold text-[#0D5230]">₹{myRenewals[0].amount}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">UTR / Ref #</span>
+                        <span className="font-mono font-semibold text-slate-900">{myRenewals[0].utrNumber || 'N/A'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Receipt ID</span>
+                        <span className="font-mono font-semibold text-slate-900">{myRenewals[0].receiptNumber}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = document.getElementById('renewal-form-section');
+                          if (el) el.scrollIntoView({ behavior: 'smooth' });
+                        }}
+                        className="px-5 py-2.5 bg-red-700 hover:bg-red-800 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
+                      >
+                        <RotateCcw className="h-4 w-4 text-amber-300" />
+                        <span>Resubmit Payment Details Below</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTxDetails(myRenewals[0]);
+                          setPaymentStep('success');
+                        }}
+                        className="px-4 py-2.5 bg-white border border-slate-300 hover:border-slate-800 text-slate-800 font-bold text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer transition-colors"
+                      >
+                        <Receipt className="h-4 w-4 text-slate-600" />
+                        <span>View Submitted Receipt</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {myRenewals[0].status === 'pending' && (
+                  <div className="bg-amber-50 border-2 border-amber-600 shadow-[4px_4px_0px_0px_rgba(217,119,6,0.2)] p-6 font-sans text-left space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-amber-200 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-10 w-10 bg-amber-600 text-white flex items-center justify-center font-bold shrink-0">
+                          <Clock className="h-7 w-7" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-serif font-black text-amber-900 text-lg uppercase tracking-tight">
+                              Application Pending Approval
+                            </h3>
+                            <span className="px-2.5 py-0.5 bg-amber-600 text-white text-[10px] font-bold uppercase tracking-wider font-mono flex items-center gap-1">
+                              <span className="h-1.5 w-1.5 rounded-full bg-white animate-ping"></span>
+                              PENDING VERIFICATION
+                            </span>
+                          </div>
+                          <p className="text-xs text-amber-800 font-medium">
+                            Submitted on {new Date(myRenewals[0].submittedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-700 font-serif leading-relaxed">
+                      Your payment details have been logged in the Sealdah Alumni Association Registry. Executive officers are reviewing bank transactions and will update your standing shortly.
+                    </p>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-amber-100/60 p-3 text-xs font-sans border border-amber-300/60">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Tier Applied</span>
+                        <span className="font-bold text-slate-900">{myRenewals[0].tier}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Amount Paid</span>
+                        <span className="font-bold text-[#0D5230]">₹{myRenewals[0].amount}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">UTR / Ref #</span>
+                        <span className="font-mono font-semibold text-slate-900">{myRenewals[0].utrNumber || 'N/A'}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Receipt ID</span>
+                        <span className="font-mono font-semibold text-slate-900">{myRenewals[0].receiptNumber}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTxDetails(myRenewals[0]);
+                          setPaymentStep('success');
+                        }}
+                        className="px-5 py-2.5 bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
+                      >
+                        <Receipt className="h-4 w-4 text-amber-300" />
+                        <span>View / Download Submitted Receipt</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {myRenewals[0].status === 'approved' && (
+                  <div className="bg-[#F0F7F4] border-2 border-[#0D5230] shadow-[4px_4px_0px_0px_rgba(13,82,48,0.2)] p-6 font-sans text-left space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#0D5230]/20 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="h-10 w-10 bg-[#0D5230] text-white flex items-center justify-center font-bold shrink-0">
+                          <CheckCircle2 className="h-7 w-7 text-emerald-300" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-serif font-black text-[#0D5230] text-lg uppercase tracking-tight">
+                              Active Member Standing
+                            </h3>
+                            <span className="px-2.5 py-0.5 bg-[#0D5230] text-white text-[10px] font-bold uppercase tracking-wider font-mono">
+                              VERIFIED & APPROVED
+                            </span>
+                          </div>
+                          <p className="text-xs text-slate-700 font-medium">
+                            Approved on {new Date(myRenewals[0].submittedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-white p-3 text-xs font-sans border border-[#0D5230]/20">
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Active Tier</span>
+                        <span className="font-bold text-[#0D5230]">{myRenewals[0].tier}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Amount</span>
+                        <span className="font-bold text-slate-900">₹{myRenewals[0].amount}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Receipt ID</span>
+                        <span className="font-mono font-semibold text-slate-900">{myRenewals[0].receiptNumber}</span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] uppercase font-bold text-slate-500 block">Expiry</span>
+                        <span className="font-semibold text-slate-900">{user.membershipExpiry || 'Active'}</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTxDetails(myRenewals[0]);
+                          setPaymentStep('success');
+                        }}
+                        className="px-4 py-2.5 bg-[#0D5230] hover:bg-[#0A4025] text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-xs cursor-pointer transition-all active:scale-95"
+                      >
+                        <Receipt className="h-4 w-4 text-amber-300" />
+                        <span>View Official Payment Receipt</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* All Submissions History Table */}
+                {myRenewals.length > 1 && (
+                  <div className="bg-white border-2 border-[#0D5230]/30 p-5 font-sans text-left space-y-3 rounded-none shadow-xs">
+                    <div className="flex items-center justify-between border-b pb-2">
+                      <h4 className="font-serif font-black text-sm uppercase tracking-wide text-[#0D5230] flex items-center gap-2">
+                        <FileText className="h-4 w-4" />
+                        <span>All Renewal Submissions & Receipts History</span>
+                      </h4>
+                      <span className="text-xs text-slate-500 font-sans font-normal">({myRenewals.length} transactions)</span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left border-collapse">
+                        <thead>
+                          <tr className="bg-[#F0F7F4] border-b border-[#0D5230]/20 text-[#0D5230] uppercase tracking-wider font-bold text-[10px]">
+                            <th className="p-2.5">Date</th>
+                            <th className="p-2.5">Receipt #</th>
+                            <th className="p-2.5">Tier</th>
+                            <th className="p-2.5">Amount</th>
+                            <th className="p-2.5">UTR / Txn ID</th>
+                            <th className="p-2.5">Status</th>
+                            <th className="p-2.5 text-right">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-200 font-sans">
+                          {myRenewals.map((r) => (
+                            <tr key={r.id} className="hover:bg-slate-50">
+                              <td className="p-2.5 text-slate-600 font-mono">
+                                {new Date(r.submittedAt).toLocaleDateString()}
+                              </td>
+                              <td className="p-2.5 font-mono font-semibold text-slate-900">{r.receiptNumber}</td>
+                              <td className="p-2.5 font-bold text-[#0D5230]">{r.tier}</td>
+                              <td className="p-2.5 font-bold text-slate-900">₹{r.amount}</td>
+                              <td className="p-2.5 font-mono text-slate-600">{r.utrNumber || r.transactionId || 'N/A'}</td>
+                              <td className="p-2.5">
+                                <span className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded ${
+                                  r.status === 'approved'
+                                    ? 'bg-emerald-700 text-white'
+                                    : r.status === 'rejected'
+                                      ? 'bg-red-700 text-white'
+                                      : 'bg-amber-600 text-white'
+                                }`}>
+                                  {r.status}
+                                </span>
+                              </td>
+                              <td className="p-2.5 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTxDetails(r);
+                                    setPaymentStep('success');
+                                  }}
+                                  className="px-2.5 py-1 bg-[#0D5230] text-white hover:bg-[#0A4025] text-[10px] font-bold uppercase tracking-wider cursor-pointer transition-colors"
+                                >
+                                  Receipt
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Left: Tiers Selection */}
-            <div className="lg:col-span-2 space-y-6">
+            <div className="lg:col-span-2 space-y-6" id="renewal-form-section">
               <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D5230] flex items-center justify-between">
                 <span>1. Select Membership Plan</span>
                 {plans.length > 0 && <span className="text-[10px] text-slate-500 font-normal font-sans">({plans.length} available)</span>}
@@ -284,7 +590,7 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
 
                 {/* Payment Method Selector */}
                 <div className="font-sans">
-                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">Payment Gateway</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">Payment Method</label>
                   <div className="grid grid-cols-2 gap-2">
                     <button 
                       type="button"
@@ -299,71 +605,124 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
                     </button>
                     <button 
                       type="button"
-                      onClick={() => setPaymentMethod('Card')}
+                      onClick={() => setPaymentMethod('Bank')}
                       className={`p-2.5 rounded-none border text-xs font-bold transition-all cursor-pointer ${
-                        paymentMethod === 'Card' 
+                        paymentMethod === 'Bank' 
                           ? 'bg-[#0D5230] text-white border-[#0D5230]' 
                           : 'bg-[#F0F7F4] text-[#0D5230] border-[#0D5230]/30 hover:border-[#0D5230]'
                       }`}
                     >
-                      Credit / Debit Card
+                      Bank Details
                     </button>
                   </div>
                 </div>
 
-                {/* Simulated payment detail inputs */}
+                {/* Payment detail view */}
                 {paymentMethod === 'UPI' ? (
-                  <div className="font-sans">
-                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">UPI Address (VPA)</label>
+                  <div className="font-sans space-y-2 text-center bg-[#F0F7F4] p-3 border border-[#0D5230]/20 rounded-none">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
+                      Scan Official UPI QR Code
+                    </label>
+                    <div className="flex justify-center my-2">
+                      <img 
+                        src="https://mxuiikbyhwuzaljajbjo.supabase.co/storage/v1/object/public/upi%20qr/upi_1786442969691.png" 
+                        alt="TBAAK Official Payment UPI QR Code" 
+                        referrerPolicy="no-referrer"
+                        className="w-48 h-48 object-contain bg-white p-2 border-2 border-[#0D5230] shadow-sm mx-auto"
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-600 font-medium">
+                      Scan using Google Pay, PhonePe, Paytm, or any UPI app to make payment.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="font-sans bg-[#F0F7F4] p-4 border border-[#0D5230]/30 space-y-3 rounded-none">
+                    <div className="flex items-center gap-2 border-b border-[#0D5230]/20 pb-2">
+                      <Building className="h-4 w-4 text-[#0D5230]" />
+                      <span className="text-xs font-bold uppercase tracking-wider text-[#0D5230]">
+                        Official Association Bank Account
+                      </span>
+                    </div>
+
+                    <div className="space-y-2 text-xs">
+                      <div>
+                        <span className="text-[10px] uppercase text-slate-500 font-semibold block">Account Name</span>
+                        <span className="font-bold text-[#1A1A1A] font-serif tracking-tight">
+                          TAKI BOYS ALUMNI ASSOCIATION KOLKATA
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/80">
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-500 font-semibold block">Bank Name</span>
+                          <span className="font-semibold text-slate-800">State Bank of India</span>
+                        </div>
+                        <div>
+                          <span className="text-[10px] uppercase text-slate-500 font-semibold block">Account Type</span>
+                          <span className="font-semibold text-slate-800">Current Account</span>
+                        </div>
+                      </div>
+
+                      <div className="pt-1 border-t border-slate-200/80">
+                        <span className="text-[10px] uppercase text-slate-500 font-semibold block">Current A/c No.</span>
+                        <span className="font-mono font-bold text-[#0D5230] text-sm tracking-wider select-all">
+                          38344801883
+                        </span>
+                      </div>
+
+                      <div className="pt-1 border-t border-slate-200/80">
+                        <span className="text-[10px] uppercase text-slate-500 font-semibold block">IFSC Code</span>
+                        <span className="font-mono font-bold text-[#0D5230] text-sm tracking-wider select-all">
+                          SBIN0003084
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-slate-600 font-medium italic pt-1 border-t border-[#0D5230]/15">
+                      Please initiate NEFT/RTGS/IMPS transfer to the account above and complete your submission.
+                    </p>
+                  </div>
+                )}
+
+                {/* Transaction Reference Verification Inputs */}
+                <div className="font-sans space-y-3 bg-[#F0F7F4] p-3.5 border border-[#0D5230]/30 rounded-none">
+                  <div className="border-b border-[#0D5230]/20 pb-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230]">
+                      Payment Verification Details
+                    </label>
+                    <p className="text-[10px] text-slate-600 font-medium leading-tight">
+                      Please provide your payment reference details so the executive admin team can verify and approve your status.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
+                      UPI / UTR Number <span className="text-red-600">*</span>
+                    </label>
                     <input 
                       type="text"
                       required
-                      value={upiId}
-                      onChange={(e) => setUpiId(e.target.value)}
-                      placeholder="e.g. sayantan@oksbi"
-                      className="w-full bg-white border border-[#0D5230]/30 py-2 px-3 text-sm text-[#1A1A1A] focus:outline-none focus:ring-1 focus:ring-green-800 focus:border-[#0D5230] transition-colors rounded-none font-mono"
+                      value={utrNumber}
+                      onChange={(e) => setUtrNumber(e.target.value)}
+                      placeholder="e.g. 423456789012 or 12-digit UTR No."
+                      className="w-full bg-white border border-[#0D5230]/30 py-2 px-3 text-xs text-[#1A1A1A] focus:outline-none focus:ring-1 focus:ring-[#0D5230] focus:border-[#0D5230] transition-colors rounded-none font-mono"
                     />
                   </div>
-                ) : (
-                  <div className="space-y-3 font-sans">
-                    <div>
-                      <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">Card Number</label>
-                      <input 
-                        type="text"
-                        required
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(e.target.value)}
-                        placeholder="4532 9800 1234 5678"
-                        className="w-full bg-white border border-[#0D5230]/30 py-2 px-3 text-xs text-[#1A1A1A] focus:outline-none focus:ring-1 focus:ring-[#0D5230] focus:border-[#0D5230] transition-colors rounded-none font-mono"
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">Expiry (MM/YY)</label>
-                        <input 
-                          type="text"
-                          required
-                          value={cardExpiry}
-                          onChange={(e) => setCardExpiry(e.target.value)}
-                          placeholder="12/29"
-                          className="w-full bg-white border border-[#0D5230]/30 py-2 px-3 text-xs text-[#1A1A1A] focus:outline-none focus:ring-1 focus:ring-[#0D5230] focus:border-[#0D5230] transition-colors rounded-none font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">CVV Code</label>
-                        <input 
-                          type="password"
-                          required
-                          maxLength={3}
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value)}
-                          placeholder="•••"
-                          className="w-full bg-white border border-[#0D5230]/30 py-2 px-3 text-xs text-[#1A1A1A] focus:outline-none focus:ring-1 focus:ring-[#0D5230] focus:border-[#0D5230] transition-colors rounded-none font-mono"
-                        />
-                      </div>
-                    </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-[#0D5230] mb-1">
+                      Transaction ID <span className="text-red-600">*</span>
+                    </label>
+                    <input 
+                      type="text"
+                      required
+                      value={transactionId}
+                      onChange={(e) => setTransactionId(e.target.value)}
+                      placeholder="e.g. TXN9876543210 or Bank Reference ID"
+                      className="w-full bg-white border border-[#0D5230]/30 py-2 px-3 text-xs text-[#1A1A1A] focus:outline-none focus:ring-1 focus:ring-[#0D5230] focus:border-[#0D5230] transition-colors rounded-none font-mono"
+                    />
                   </div>
-                )}
+                </div>
 
                 {/* Total Cost Display */}
                 <div className="pt-3 border-t border-[#0D5230]/15 flex items-center justify-between font-sans">
@@ -416,123 +775,37 @@ export default function AlumniRenewal({ user, onRenewalSuccess }: AlumniRenewalP
           </motion.div>
         )}
 
-        {/* Step 3: Success & Printable Receipt Screen */}
+        {/* Step 3: Success & Printable Receipt Generator */}
         {paymentStep === 'success' && txDetails && (
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="max-w-xl mx-auto space-y-6"
+            className="space-y-6"
             key="step-success"
           >
-            {/* Visual Header */}
-            <div className="text-center space-y-3">
-              <div className="inline-flex p-3 bg-green-100 rounded-full border border-green-800/30 text-green-800 animate-bounce">
-                <CheckCircle className="h-8 w-8" />
-              </div>
-              <h3 className="text-2xl font-serif italic text-green-900 font-bold">Membership Successfully Settled!</h3>
-              <p className="text-sm text-slate-600 font-sans">
-                Congratulations! Your Taki Boys standing has been renewed to <strong className="text-green-800 font-bold uppercase tracking-wider">{txDetails.tier}</strong> standing.
-              </p>
-            </div>
-
-            {/* Printable Invoice Design */}
-            <div className="bg-white text-slate-950 rounded-none p-6 sm:p-8 border-2 border-[#0D5230] relative overflow-hidden shadow-[4px_4px_0px_0px_rgba(13,82,48,0.25)]" id="printable-receipt">
-              
-              {/* Receipt Background Watermark Seal */}
-              <div className="absolute right-6 bottom-6 opacity-[0.03] select-none pointer-events-none">
-                <Sparkles className="h-44 w-44 text-[#0D5230]" />
-              </div>
-
-              {/* School Seal / Receipt Header */}
-              <div className="border-b border-[#0D5230]/30 pb-5 mb-5 flex flex-col sm:flex-row justify-between items-center text-center sm:text-left gap-4 font-sans">
-                <div>
-                  <h4 className="text-md font-black tracking-tight text-[#0D5230] uppercase">Taki Boys Alumni Association</h4>
-                  <p className="text-[10px] text-slate-500 font-bold tracking-wider uppercase mt-0.5 font-mono">ESTD. 1932 • SEALDAH, KOLKATA</p>
-                </div>
-                <div className="px-3 py-1 bg-[#0D5230] text-white text-[10px] font-bold tracking-wider rounded-none">
-                  OFFICIAL RECEIPT
-                </div>
-              </div>
-
-              {/* Receipt Body Grid */}
-              <div className="grid grid-cols-2 gap-y-4 gap-x-6 text-xs text-slate-700 font-sans">
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Alumnus Name</span>
-                  <span className="font-bold text-[#1A1A1A] text-sm">{user.name}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">School Batch Year</span>
-                  <span className="font-bold text-[#1A1A1A] text-sm">{user.batchYear}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Transaction Reference</span>
-                  <span className="font-mono text-[#1A1A1A] font-bold">{txDetails.transactionId}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Settlement Date</span>
-                  <span className="font-bold text-[#1A1A1A]">{new Date(txDetails.submittedAt).toLocaleDateString()}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Membership Standing</span>
-                  <span className="font-bold text-[#0D5230] uppercase tracking-wider">{txDetails.tier}</span>
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-400 font-bold uppercase block">Registered Location</span>
-                  <span className="font-bold text-[#1A1A1A]">{txDetails.billingAddress}</span>
-                </div>
-              </div>
-
-              {/* Amount Breakdown */}
-              <div className="mt-6 pt-5 border-t border-[#0D5230]/20 font-sans">
-                <div className="flex justify-between items-center bg-[#F0F7F4] p-4 border border-[#0D5230]/20">
-                  <div>
-                    <span className="text-[10px] text-slate-500 font-bold uppercase block">Amount Settled (INR)</span>
-                    <span className="text-[10px] text-slate-400">Includes all certified digital maintenance fees</span>
-                  </div>
-                  <span className="text-2xl font-serif font-black text-[#0D5230]">₹{txDetails.amount}</span>
-                </div>
-              </div>
-
-              {/* Validation Footer Stamp */}
-              <div className="mt-6 pt-4 border-t border-dashed border-[#0D5230]/20 flex flex-col sm:flex-row justify-between items-center gap-4 text-center sm:text-left font-sans">
-                <div className="text-[9px] text-slate-500 leading-normal max-w-xs">
-                  This document is digital-certified and represents active, validated enrollment in the Taki House Govt. Sponsored High School ex-students registry.
-                </div>
-                <div className="flex flex-col items-center border border-[#0D5230] bg-[#F0F7F4] text-[#0D5230] rounded px-3 py-1.5 font-bold tracking-tight rotate-[-2deg]">
-                  <span className="text-[8px] uppercase tracking-widest leading-none">Status</span>
-                  <span className="text-[11px] uppercase tracking-wide leading-none font-extrabold mt-0.5">GOOD STANDING</span>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Action Buttons */}
-            <div className="flex flex-col sm:flex-row gap-3 font-sans">
-              <button 
-                onClick={() => window.print()}
-                className="flex-1 bg-white border-2 border-slate-300 hover:border-slate-800 text-slate-700 hover:text-slate-900 font-bold py-3 rounded-none text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
-              >
-                <Download className="h-4 w-4" />
-                <span>Save Receipt (PDF)</span>
-              </button>
-              
-              <button 
-                onClick={() => setIsCardOpen(true)}
-                className="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3 rounded-none text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
-              >
-                <CreditCard className="h-4 w-4 text-amber-300" />
-                <span>Download Digital ID (PDF)</span>
-              </button>
-
-              <button 
-                onClick={() => setPaymentStep('form')}
-                className="bg-white border border-slate-300 text-slate-500 hover:text-slate-800 font-bold py-3 px-4 rounded-none text-xs flex items-center justify-center gap-1 cursor-pointer transition-colors"
-              >
-                <span>Back to Plans</span>
-              </button>
-            </div>
-
+            <PaymentReceipt
+              receiptNumber={txDetails.receiptNumber || `PAY-2026-${Math.floor(100000 + Math.random() * 900000)}`}
+              user={user}
+              planName={selectedPlan?.name || txDetails.tier || selectedTier}
+              paymentMethod={txDetails.paymentMethod || paymentMethod}
+              amount={txDetails.amount || activeAmount}
+              transactionId={txDetails.transactionId || transactionId}
+              utrNumber={txDetails.utrNumber || utrNumber}
+              paymentDate={new Date(txDetails.submittedAt || Date.now()).toLocaleString('en-IN', {
+                dateStyle: 'medium',
+                timeStyle: 'short'
+              })}
+              billingAddress={txDetails.billingAddress || billingAddress}
+              status={txDetails.status}
+              rejectionReason={txDetails.rejectionReason}
+              onGenerateNew={() => {
+                setPaymentStep('form');
+                setUtrNumber('');
+                setTransactionId('');
+                fetchMyRenewals();
+              }}
+            />
           </motion.div>
         )}
 

@@ -543,6 +543,28 @@ async function startServer() {
       } else if (planErr) {
         console.warn("[Supabase Sync] Membership plans sync note:", planErr.message);
       }
+
+      // 9. Fetch Renewals
+      const { data: dbRenewals, error: renewalErr } = await supabase.from("renewals").select("*").order("submitted_at", { ascending: false });
+      if (!renewalErr && dbRenewals) {
+        const fetchedRenewals: RenewalSubmission[] = dbRenewals.map((row: any) => ({
+          id: String(row.id),
+          email: (row.email || "").toLowerCase(),
+          tier: (row.tier || MembershipTier.ANNUAL) as MembershipTier,
+          amount: Number(row.amount || 0),
+          paymentMethod: row.payment_method || row.paymentMethod || "Bank/UPI",
+          transactionId: row.transaction_id || row.transactionId || "",
+          utrNumber: row.utr_number || row.utrNumber || "",
+          receiptNumber: row.receipt_number || row.receiptNumber || "",
+          status: row.status || "pending",
+          submittedAt: row.submitted_at || row.submittedAt || new Date().toISOString(),
+          billingAddress: row.billing_address || row.billingAddress || "Kolkata, WB"
+        }));
+        renewals.length = 0;
+        renewals.push(...fetchedRenewals);
+      } else if (renewalErr) {
+        console.warn("[Supabase Sync] Renewals sync note:", renewalErr.message);
+      }
     } catch (err) {
       console.warn("[Supabase Sync] Background sync note:", err);
     }
@@ -934,10 +956,10 @@ async function startServer() {
 
   // Membership Renewal Submission
   app.post("/api/membership/renew", (req, res) => {
-    const { email, tier, paymentMethod, billingAddress, amount } = req.body;
+    const { email, tier, paymentMethod, billingAddress, amount, utrNumber, transactionId, phone, planName } = req.body;
 
-    if (!email || !tier || !paymentMethod) {
-      res.status(400).json({ error: "Email, tier, and payment method are required" });
+    if (!email || !tier) {
+      res.status(400).json({ error: "Email and membership tier are required" });
       return;
     }
 
@@ -947,7 +969,13 @@ async function startServer() {
       return;
     }
 
-    const txId = "TXN" + Math.floor(1000000000 + Math.random() * 9000000000);
+    const userObj = users[userIndex];
+    if (phone) {
+      userObj.phone = phone;
+    }
+
+    const txId = transactionId || ("TXN" + Math.floor(1000000000 + Math.random() * 9000000000));
+    const receiptNo = "PAY-" + new Date().getFullYear() + "-" + String(renewals.length + 1).padStart(6, '0');
     const dateStr = new Date().toISOString();
 
     const submission: RenewalSubmission = {
@@ -955,33 +983,59 @@ async function startServer() {
       email: email.toLowerCase(),
       tier: tier as MembershipTier,
       amount: parseFloat(amount) || 500,
-      paymentMethod,
+      paymentMethod: paymentMethod || "Bank/UPI",
       transactionId: txId,
-      status: "pending", // Submit as pending so admin can approve or reject!
+      utrNumber: utrNumber || "",
+      receiptNumber: receiptNo,
+      status: "pending", // Pending administrator approval
       submittedAt: dateStr,
       billingAddress: billingAddress || "Kolkata, WB"
     };
 
     renewals.push(submission);
 
-    // Async sync renewal to Supabase
-    safeSupabaseOperation(() => supabase.from("renewals").insert({
+    // Save user phone if updated
+    safeSupabaseOperation(() => supabase.from("users").update({
+      phone: userObj.phone
+    }).eq("email", userObj.email), "Update User Phone");
+
+    // Async sync all billing details (except payment method) to Supabase 'renewals' table
+    safeSupabaseOperation(() => supabase.from("renewals").upsert({
       id: submission.id,
+      receipt_number: submission.receiptNumber,
+      user_name: userObj.name,
       email: submission.email,
+      roll_number: userObj.rollNumber || "",
+      phone: userObj.phone || "",
       tier: submission.tier,
+      plan_name: planName || submission.tier,
       amount: submission.amount,
-      payment_method: submission.paymentMethod,
       transaction_id: submission.transactionId,
+      utr_number: submission.utrNumber,
       status: submission.status,
       submitted_at: submission.submittedAt,
       billing_address: submission.billingAddress
-    }), "Renewal Submission");
+    }), "Renewal Submission to Supabase");
 
     res.status(200).json({ 
       success: true, 
       submission, 
+      user: userObj,
       message: "Renewal payment submitted! Pending administrator approval."
     });
+  });
+
+  // Get logged-in user's renewal submissions & payment status
+  app.get("/api/membership/my-renewals", async (req, res) => {
+    const email = (req.query.email as string || "").toLowerCase();
+    if (!email) {
+      res.status(400).json({ error: "Email parameter is required" });
+      return;
+    }
+    await syncWithSupabase();
+    const userRenewals = renewals.filter(r => r.email.toLowerCase() === email);
+    userRenewals.sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+    res.json({ renewals: userRenewals });
   });
 
   // Directory listing
