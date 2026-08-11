@@ -1,5 +1,6 @@
 import React, { useState, useEffect, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import FormattedText from './FormattedText';
 import { 
   ShieldCheck, 
   Users, 
@@ -957,7 +958,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
                     )}
                   </div>
                   <h3 className="font-serif font-bold text-base text-[#1A1A1A]">{notice.title}</h3>
-                  <p className="text-xs text-slate-600 font-serif line-clamp-2">{notice.content}</p>
+                  <p className="text-xs text-slate-600 font-serif line-clamp-2"><FormattedText text={notice.content} /></p>
                   <div className="text-[10px] text-slate-400 font-mono flex items-center gap-3 pt-1">
                     <span>By: {notice.postedBy.name}</span>
                     <span>Posted: {new Date(notice.postedAt).toLocaleDateString()}</span>
@@ -1040,7 +1041,7 @@ export default function AdminPanel({ currentUser, onRefreshGlobalStats, onNaviga
                     <span className="text-[10px] text-slate-500 font-mono">{item.date}</span>
                   </div>
                   <h3 className="font-serif font-bold text-base text-[#1A1A1A]">{item.title}</h3>
-                  <p className="text-xs text-slate-600 font-serif">{item.desc}</p>
+                  <p className="text-xs text-slate-600 font-serif"><FormattedText text={item.desc} /></p>
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-[#0D5230]/15">

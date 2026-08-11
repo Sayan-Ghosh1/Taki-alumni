@@ -1,6 +1,7 @@
 import { motion } from 'motion/react';
 import React, { useState, useEffect } from 'react';
 import { UserProfile, MembershipStatus, AlumniNotice, Announcement } from '../types';
+import FormattedText from './FormattedText';
 import { 
   Award, 
   Users, 
@@ -221,7 +222,7 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
                       </h4>
                       
                       <p className="text-[11px] text-slate-500 font-sans leading-relaxed mt-1 line-clamp-2">
-                        {notice.content}
+                        <FormattedText text={notice.content} />
                       </p>
 
                       <div className="mt-3 pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[9px] text-slate-400 font-sans">
@@ -293,7 +294,7 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
                       {ann.title}
                     </h4>
                     <p className="text-slate-600 text-sm mt-1.5 leading-relaxed font-sans">
-                      {ann.desc}
+                      <FormattedText text={ann.desc} />
                     </p>
                     {ann.isHighlight && (
                       <div className="mt-4 pt-3 border-t border-dashed border-[#0D5230]/20 flex justify-end">

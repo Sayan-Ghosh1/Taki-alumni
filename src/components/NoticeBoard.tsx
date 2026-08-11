@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import FormattedText from './FormattedText';
 import { 
   Megaphone, 
   Pin, 
@@ -429,7 +430,7 @@ export default function NoticeBoard({ currentUser }: NoticeBoardProps) {
                     </h4>
                     
                     <p className="text-xs text-slate-600 font-sans leading-relaxed whitespace-pre-wrap">
-                      {notice.content}
+                      <FormattedText text={notice.content} />
                     </p>
                   </div>
                 </div>
