@@ -22,7 +22,13 @@ import {
   Trash2,
   XCircle,
   ShieldAlert,
-  RotateCcw
+  RotateCcw,
+  KeyRound,
+  Eye,
+  EyeOff,
+  X,
+  Loader2,
+  CheckCircle2
 } from 'lucide-react';
 import MembershipCard from './MembershipCard';
 
@@ -45,6 +51,60 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
   const [announcementsLoading, setAnnouncementsLoading] = useState(true);
 
   const [latestRenewal, setLatestRenewal] = useState<RenewalSubmission | null>(null);
+
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [showOldPass, setShowOldPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const [pwdError, setPwdError] = useState('');
+  const [pwdSuccess, setPwdSuccess] = useState('');
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError('');
+    setPwdSuccess('');
+
+    if (!oldPassword.trim()) {
+      setPwdError('Please enter your current (old) password.');
+      return;
+    }
+    if (!newPassword.trim() || newPassword.trim().length < 6) {
+      setPwdError('New password must be at least 6 characters long.');
+      return;
+    }
+
+    setPwdLoading(true);
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: user.email,
+          oldPassword: oldPassword.trim(),
+          newPassword: newPassword.trim()
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setPwdError(data.error || 'Failed to update password.');
+      } else {
+        setPwdSuccess('Password changed successfully!');
+        setOldPassword('');
+        setNewPassword('');
+        setTimeout(() => {
+          setIsPasswordModalOpen(false);
+          setPwdSuccess('');
+        }, 1800);
+      }
+    } catch (err) {
+      setPwdError('An error occurred while communicating with the server.');
+    } finally {
+      setPwdLoading(false);
+    }
+  };
 
   useEffect(() => {
     const fetchNoticesAndAnnouncements = async () => {
@@ -412,6 +472,20 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
               <CreditCard className="h-4 w-4 text-amber-300" />
               <span>Digital Membership Card</span>
             </button>
+
+            <button 
+              onClick={() => {
+                setOldPassword('');
+                setNewPassword('');
+                setPwdError('');
+                setPwdSuccess('');
+                setIsPasswordModalOpen(true);
+              }}
+              className="w-full mt-2.5 bg-white hover:bg-[#0D5230]/5 text-[#0D5230] border-2 border-[#0D5230] text-xs py-2.5 text-center font-bold font-sans uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-2xs"
+            >
+              <KeyRound className="h-4 w-4 text-[#0D5230]" />
+              <span>Change Password</span>
+            </button>
           </div>
 
           {/* Executive Committee Board Spotlight */}
@@ -495,6 +569,121 @@ export default function DashboardHome({ user, onNavigate, stats }: DashboardHome
       </div>
 
       <MembershipCard user={user} isOpen={isCardOpen} onClose={() => setIsCardOpen(false)} />
+
+      {/* Change Password Modal */}
+      {isPasswordModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs font-sans">
+          <motion.div 
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="bg-white border-2 border-[#0D5230] max-w-md w-full p-6 shadow-[8px_8px_0px_0px_rgba(13,82,48,0.3)] relative text-left"
+          >
+            <button 
+              type="button"
+              onClick={() => setIsPasswordModalOpen(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-800 transition-colors p-1 cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-3 border-b-2 border-[#0D5230] pb-3 mb-5">
+              <div className="h-10 w-10 bg-[#0D5230] text-white flex items-center justify-center shrink-0">
+                <KeyRound className="h-5 w-5 text-amber-300" />
+              </div>
+              <div>
+                <h3 className="font-serif font-black text-lg text-[#0D5230] uppercase tracking-tight">
+                  Change Password
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Update credentials for <span className="font-mono font-bold text-slate-800">{user.email}</span>
+                </p>
+              </div>
+            </div>
+
+            {pwdError && (
+              <div className="mb-4 p-3 bg-red-50 border-l-4 border-red-600 text-red-800 text-xs font-medium flex items-start gap-2">
+                <XCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
+                <span>{pwdError}</span>
+              </div>
+            )}
+
+            {pwdSuccess && (
+              <div className="mb-4 p-3 bg-emerald-50 border-l-4 border-emerald-600 text-emerald-800 text-xs font-medium flex items-start gap-2">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+                <span>{pwdSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleChangePassword} className="space-y-4">
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  Old Password <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showOldPass ? "text" : "password"}
+                    value={oldPassword}
+                    onChange={(e) => setOldPassword(e.target.value)}
+                    placeholder="Enter current password"
+                    required
+                    className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-300 focus:border-[#0D5230] focus:bg-white text-sm font-sans outline-none pr-10 transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowOldPass(!showOldPass)}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showOldPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">
+                  New Password <span className="text-red-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPass ? "text" : "password"}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password (min. 6 chars)"
+                    required
+                    minLength={6}
+                    className="w-full px-3 py-2 bg-slate-50 border-2 border-slate-300 focus:border-[#0D5230] focus:bg-white text-sm font-sans outline-none pr-10 transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPass(!showNewPass)}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showNewPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setIsPasswordModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={pwdLoading}
+                  className="px-5 py-2 bg-[#0D5230] hover:bg-[#0A4025] text-white text-xs font-bold uppercase tracking-wider flex items-center gap-2 shadow-xs cursor-pointer transition-colors disabled:opacity-60"
+                >
+                  {pwdLoading && <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-300" />}
+                  <span>Update Password</span>
+                </button>
+              </div>
+            </form>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }

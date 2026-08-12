@@ -892,6 +892,66 @@ async function startServer() {
     res.status(201).json({ user: newUser });
   });
 
+  // Change Password
+  app.post("/api/auth/change-password", async (req, res) => {
+    const { email, oldPassword, newPassword } = req.body;
+
+    if (!email || !oldPassword || !newPassword) {
+      res.status(400).json({ error: "Email, current password, and new password are required." });
+      return;
+    }
+
+    if (typeof newPassword !== "string" || newPassword.trim().length < 6) {
+      res.status(400).json({ error: "New password must be at least 6 characters long." });
+      return;
+    }
+
+    const lowerEmail = email.toLowerCase().trim();
+    let storedPassword = passwords[lowerEmail];
+
+    // Check Supabase if missing in memory
+    if (!storedPassword) {
+      try {
+        const { data: dbAdmin } = await supabase.from("admins").select("password").eq("email", lowerEmail).maybeSingle();
+        if (dbAdmin && dbAdmin.password) {
+          storedPassword = dbAdmin.password;
+        } else {
+          const { data: dbUser } = await supabase.from("users").select("password").eq("email", lowerEmail).maybeSingle();
+          if (dbUser && dbUser.password) {
+            storedPassword = dbUser.password;
+          }
+        }
+      } catch (err) {
+        console.warn("[Change Password Sync Error]:", err);
+      }
+    }
+
+    // Default fallback if still missing
+    if (!storedPassword) {
+      storedPassword = lowerEmail.includes("admin") ? "admin123" : "password123";
+    }
+
+    if (storedPassword !== oldPassword) {
+      res.status(400).json({ error: "Incorrect old password. Please verify your current password and try again." });
+      return;
+    }
+
+    // Update in-memory
+    passwords[lowerEmail] = newPassword;
+
+    // Async update in Supabase
+    safeSupabaseOperation(async () => {
+      const { data: adminData } = await supabase.from("admins").select("id").eq("email", lowerEmail).maybeSingle();
+      if (adminData) {
+        await supabase.from("admins").update({ password: newPassword }).eq("email", lowerEmail);
+      } else {
+        await supabase.from("users").update({ password: newPassword }).eq("email", lowerEmail);
+      }
+    }, "changePassword");
+
+    res.json({ message: "Password updated successfully!" });
+  });
+
   // Get Chat Messages
   app.get("/api/chat/messages", (req, res) => {
     res.json({ messages: chatMessages });

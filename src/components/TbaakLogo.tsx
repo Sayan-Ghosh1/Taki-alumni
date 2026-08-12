@@ -38,6 +38,7 @@ export default function TbaakLogo({ className = "", size = "md", src }: TbaakLog
         src={currentSrc} 
         alt="Taki Boys' Alumni Association Kolkata (TBAAK)" 
         className={`${dimensions[size]} w-auto object-contain rounded-xl shadow-md border border-emerald-800/20 hover:shadow-lg transition-shadow duration-200 select-none`} 
+        crossOrigin="anonymous"
         referrerPolicy="no-referrer"
         id="tbaak-official-logo"
         onError={handleImageError}

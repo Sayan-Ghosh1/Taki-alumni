@@ -170,9 +170,23 @@ export const PaymentReceipt: React.FC<PaymentReceiptProps> = ({
     setIsGeneratingPDF(true);
 
     try {
+      // Pre-load images inside receipt container to ensure canvas captures them
+      const imgElements = receiptRef.current.querySelectorAll('img');
+      await Promise.all(
+        Array.from(imgElements).map((el) => {
+          const img = el as HTMLImageElement;
+          if (img.complete) return Promise.resolve();
+          return new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+          });
+        })
+      );
+
       const canvas = await html2canvas(receiptRef.current, {
         scale: 2,
         useCORS: true,
+        allowTaint: true,
         logging: false,
         backgroundColor: '#ffffff',
         onclone: (clonedDoc) => {
@@ -319,13 +333,14 @@ export const PaymentReceipt: React.FC<PaymentReceiptProps> = ({
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               {/* Logo & Org Name */}
               <div className="flex items-center gap-4">
-                <div className="h-16 w-16 bg-[#0D5230] p-1 flex items-center justify-center border border-[#0D5230] shrink-0">
+                <div className="h-16 w-16 bg-white p-0.5 flex items-center justify-center border border-[#0D5230]/20 rounded-md shrink-0 overflow-hidden shadow-xs">
                   <img
-                    src="/taki-logo.svg"
-                    alt="TBAAK Logo"
+                    src="https://mxuiikbyhwuzaljajbjo.supabase.co/storage/v1/object/public/logo/taki%20logo.jpeg"
+                    alt="TBAAK Official Logo"
                     className="h-full w-full object-contain"
+                    crossOrigin="anonymous"
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
-                      // Fallback to jpeg or vector placeholder if svg load fails
                       const target = e.target as HTMLImageElement;
                       if (!target.src.includes('taki-logo.jpeg')) {
                         target.src = '/taki-logo.jpeg';

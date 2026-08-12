@@ -1,6 +1,6 @@
 import React, { useState, FormEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Mail, Lock, User, Calendar, MapPin, Briefcase, GraduationCap, ArrowRight, ShieldAlert, CheckCircle2, Smartphone, Sparkles, Download, X, Info, Check, Database, Copy, Facebook, Youtube } from 'lucide-react';
+import { Mail, Lock, User, Calendar, MapPin, Briefcase, GraduationCap, ArrowRight, ShieldAlert, CheckCircle2, Smartphone, Sparkles, Download, X, Info, Check, Database, Copy, Facebook, Youtube, Eye, EyeOff } from 'lucide-react';
 import { UserProfile, MembershipStatus, MembershipTier } from '../types';
 import { supabase } from '../lib/supabase';
 import TbaakLogo from './TbaakLogo';
@@ -13,6 +13,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,6 +34,7 @@ export default function Login({ onLoginSuccess }: LoginProps) {
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
+  const [showAdminPassword, setShowAdminPassword] = useState(false);
   const [adminError, setAdminError] = useState('');
   const [adminLoading, setAdminLoading] = useState(false);
   const [adminButtonStatus, setAdminButtonStatus] = useState<'idle' | 'authenticating' | 'success'>('idle');
@@ -373,13 +375,9 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
 
         if (sbError) {
           console.warn('Supabase client insert:', sbError);
-          if (sbError.message.includes('relation') || sbError.message.includes('schema cache') || sbError.code === '42P01' || sbError.message.includes('does not exist')) {
-            setSuccess('Registration active in memory! NOTE: Supabase users table is missing in your database. Click "Create Supabase Tables SQL" below to set it up!');
-          } else {
-            setSuccess('Registration successful! Entering Portal Dashboard...');
-          }
+          setSuccess('Registered successfully! Redirecting to dashboard...');
         } else {
-          setSuccess('Registration successful! Saved directly to Supabase users table! Entering Portal Dashboard...');
+          setSuccess('Registered successfully! Redirecting to dashboard...');
         }
 
         setTimeout(() => {
@@ -608,14 +606,23 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
                 <div className="relative">
                   <Lock className="absolute left-3 top-3 h-4 w-4 text-[#0D5230]/50" />
                   <input 
-                    type="password" 
+                    type={showPassword ? "text" : "password"} 
                     required
                     minLength={isRegister ? 6 : 1}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-4 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-mono"
+                    className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-10 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-mono"
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-2.5 text-[#0D5230]/60 hover:text-[#0D5230] p-1 cursor-pointer transition-colors"
+                    title={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
                 </div>
                 {isRegister && (
                   <span className="text-[9px] text-slate-500 mt-0.5 block font-serif italic">Minimum 6 characters required</span>
@@ -1128,14 +1135,23 @@ CREATE POLICY "Allow anon access renewals" ON public.renewals FOR ALL USING (tru
                     <div className="relative">
                       <Lock className="absolute left-3 top-3 h-4 w-4 text-[#0D5230]/50" />
                       <input 
-                        type="password" 
+                        type={showAdminPassword ? "text" : "password"} 
                         required
                         value={adminPassword}
                         onChange={(e) => setAdminPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-4 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-mono rounded-sm"
+                        className="w-full bg-[#F4F9F6] border border-[#0D5230]/30 py-2.5 pl-10 pr-10 text-sm text-[#1A1A1A] focus:outline-none focus:bg-white focus:border-[#0D5230] transition-colors font-mono rounded-sm"
                         id="admin-password-input"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowAdminPassword(!showAdminPassword)}
+                        className="absolute right-3 top-2.5 text-[#0D5230]/60 hover:text-[#0D5230] p-1 cursor-pointer transition-colors"
+                        title={showAdminPassword ? "Hide password" : "Show password"}
+                        aria-label={showAdminPassword ? "Hide password" : "Show password"}
+                      >
+                        {showAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
                     </div>
                   </div>
 
